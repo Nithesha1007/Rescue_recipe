@@ -161,6 +161,7 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.2"
+<<<<<<< HEAD
   file:
     dependency: transitive
     description:
@@ -169,6 +170,8 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.1"
+=======
+>>>>>>> b02c36c5500260e847b21084bd556d4ee45b0abd
   file_selector_linux:
     dependency: transitive
     description:
@@ -201,6 +204,7 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.9.3+6"
+<<<<<<< HEAD
   fixnum:
     dependency: transitive
     description:
@@ -209,6 +213,8 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
+=======
+>>>>>>> b02c36c5500260e847b21084bd556d4ee45b0abd
   flutter:
     dependency: "direct main"
     description: flutter
