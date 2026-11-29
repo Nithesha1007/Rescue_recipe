@@ -73,9 +73,11 @@ class FreshnessRing extends StatelessWidget {
     return Semantics(
       label: semantic,
       excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
           SizedBox.square(
             dimension: size,
             child: TweenAnimationBuilder<double>(
@@ -135,7 +137,8 @@ class FreshnessRing extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ),
+  );
   }
 }
 

@@ -53,7 +53,7 @@ class ExtractIngredientsFromAudio
 
     if (!config.hasGeminiKey) {
       return const Left(UnexpectedFailure(
-        'Gemini API key is required for Auto (AI) voice transcription.',
+        'Auto needs internet and API key, using Live mode',
       ));
     }
 

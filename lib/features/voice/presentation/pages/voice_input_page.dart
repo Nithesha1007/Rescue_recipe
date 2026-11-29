@@ -43,6 +43,8 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
       voiceLang = context.watch<SettingsCubit>().state.preferences.voiceInputLanguage;
     } catch (_) {}
     final isAutoAi = voiceLang == VoiceInputLanguage.auto;
+    final bloc = context.watch<VoiceInputBloc>();
+    final showFallbackChip = bloc.fallbackToLiveNotice;
 
     const locales = [
       ('en_IN', 'English (India)'),
@@ -52,24 +54,52 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
 
     return Column(
       children: [
+        if (showFallbackChip)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.amber.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: AppColors.amber.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.amber),
+                const SizedBox(width: 4),
+                Text(
+                  'Auto needs internet and API key, using Live mode',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.amber,
+                      ),
+                ),
+              ],
+            ),
+          ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: isAutoAi ? AppColors.orange.withValues(alpha: 0.15) : Theme.of(context).colorScheme.surfaceContainerHigh,
+            color: (isAutoAi && !showFallbackChip)
+                ? AppColors.orange.withValues(alpha: 0.15)
+                : Theme.of(context).colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(
-            isAutoAi
+            (isAutoAi && !showFallbackChip)
                 ? 'Mode: Auto (AI) - Tamil, Hindi, English, Mixed'
                 : 'Mode: Live (On-device speech recognizer)',
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: isAutoAi ? AppColors.orange : Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: (isAutoAi && !showFallbackChip)
+                      ? AppColors.orange
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
         ),
         const SizedBox(height: 6),
-        if (!isAutoAi)
+        if (!isAutoAi || showFallbackChip)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(

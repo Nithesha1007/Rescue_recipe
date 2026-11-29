@@ -71,6 +71,8 @@ class SettingsCubit extends Cubit<SettingsState> {
   Future<void> updateThemeMode(ThemeMode mode) =>
       updatePreferences(state.preferences.copyWith(themeMode: mode));
 
+  Future<void> setThemeMode(ThemeMode mode) => updateThemeMode(mode);
+
   Future<void> updateSpeechRate(double rate) =>
       updatePreferences(state.preferences.copyWith(speechRate: rate));
 

@@ -1,8 +1,9 @@
 import 'ingredient_vocabulary.dart';
 
-/// Pure Dart emoji resolver for 150+ kitchen ingredients with fallback to a food basket.
+/// Pure Dart emoji resolver for 150+ kitchen ingredients with safe neutral fallback (🥬)
+/// and misspelling normalization (e.g. "Brocoli" -> Broccoli).
 abstract final class IngredientEmoji {
-  static const String fallback = '🧺';
+  static const String fallback = '🥬';
 
   static const Map<String, String> _emojiMap = {
     // Vegetables
@@ -34,6 +35,8 @@ abstract final class IngredientEmoji {
     'coriander': '🌿',
     'cilantro': '🌿',
     'mint': '🌱',
+    'okra': '🥬',
+    'green beans': '🫛',
 
     // Fruits
     'apple': '🍎',
@@ -98,40 +101,57 @@ abstract final class IngredientEmoji {
 
     // Oils & Condiments
     'oil': '🫗',
-    'mustard oil': '🫗',
+    'cooking oil': '🫗',
+    'olive oil': '🫗',
+    'mustard': '🟡',
+    'cumin': '🟤',
+    'turmeric': '🟡',
+    'black pepper': '🧂',
+    'pepper': '🧂',
     'salt': '🧂',
     'sugar': '🍬',
-    'pepper': '🧂',
-    'turmeric': '🫙',
-    'cumin': '🫙',
-    'mustard seeds': '🫙',
-    'garam masala': '🫙',
-    'chili powder': '🌶️',
-    'sambhar powder': '🫙',
-    'rasam powder': '🫙',
-    'tamarind': '🫙',
-    'sauce': '🥫',
-    'tomato sauce': '🥫',
+    'honey': '🍯',
     'soy sauce': '🍶',
     'vinegar': '🍶',
   };
 
-  /// Returns an emoji representation for any ingredient string, resolving aliases first.
-  static String forIngredient(String rawName) {
-    if (rawName.trim().isEmpty) return fallback;
-    final canonical = IngredientVocabulary.resolve(rawName);
+  /// Returns an emoji representation for the ingredient.
+  /// Normalizes misspellings and aliases (e.g. "Brocoli" -> "broccoli" -> 🥦).
+  static String forIngredient(String name) {
+    if (name.trim().isEmpty) return fallback;
+
+    var cleaned = name.trim().toLowerCase();
+
+    // Misspelling normalization
+    if (cleaned == 'brocoli' || cleaned == 'brocolli' || cleaned == 'brocili') {
+      cleaned = 'broccoli';
+    } else if (cleaned == 'tomoto' || cleaned == 'tometo') {
+      cleaned = 'tomato';
+    } else if (cleaned == 'poteto' || cleaned == 'patato') {
+      cleaned = 'potato';
+    }
+
+    // Try direct map
+    if (_emojiMap.containsKey(cleaned)) {
+      return _emojiMap[cleaned]!;
+    }
+
+    // Try canonical resolution
+    final canonical = IngredientVocabulary.resolve(cleaned);
     if (_emojiMap.containsKey(canonical)) {
       return _emojiMap[canonical]!;
     }
-    final lower = rawName.trim().toLowerCase();
+
+    // Partial substring match
     for (final entry in _emojiMap.entries) {
-      if (lower.contains(entry.key)) {
+      if (cleaned.contains(entry.key) || entry.key.contains(cleaned)) {
         return entry.value;
       }
     }
+
     return fallback;
   }
 
-  /// Alias for forIngredient
-  static String get(String rawName) => forIngredient(rawName);
+  /// Alias for backward compatibility
+  static String get(String name) => forIngredient(name);
 }

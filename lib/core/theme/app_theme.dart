@@ -188,6 +188,7 @@ abstract final class AppTypography {
     ).apply(bodyColor: color, displayColor: color);
   }
 
+  static const TextStyle giantEmoji = TextStyle(fontSize: 72);
   static const TextStyle displayEmoji = TextStyle(fontSize: 54);
   static const TextStyle artEmoji = TextStyle(fontSize: 48);
   static const TextStyle heroEmoji = TextStyle(fontSize: 42);

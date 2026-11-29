@@ -14,6 +14,7 @@ import 'features/settings/presentation/cubit/settings_cubit.dart';
 import 'features/settings/presentation/cubit/settings_state.dart';
 import 'features/shell/presentation/cubit/navigation_cubit.dart';
 import 'features/shell/presentation/pages/splash_page.dart';
+import 'features/shopping/presentation/cubit/shopping_cubit.dart';
 import 'features/voice/presentation/bloc/voice_input_bloc.dart';
 
 class RescueRecipeApp extends StatefulWidget {
@@ -70,6 +71,9 @@ class _RescueRecipeAppState extends State<RescueRecipeApp> {
         ),
         BlocProvider<InsightsCubit>(
           create: (_) => sl<InsightsCubit>()..loadInsights(),
+        ),
+        BlocProvider<ShoppingCubit>(
+          create: (_) => sl<ShoppingCubit>(),
         ),
       ],
       child: BlocBuilder<SettingsCubit, SettingsState>(

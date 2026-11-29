@@ -1,0 +1,131 @@
+{
+  "offline_1": {
+    "title": "Thakkali Keerai Egg Scramble",
+    "description": "Quick and healthy breakfast dish.",
+    "steps": [
+      {"text": "2 thakkaliya dice panni, 100g keeraiya chop pannunga.", "tip": "Thakkali seeds remove panna watery aagathu."},
+      {"text": "1 tbsp butter-a pan-la medium heat-la melt pannunga."},
+      {"text": "2 cut panna thakkali and 100g keerai pottu saute pannunga."},
+      {"text": "3 muttaiyai 0.5 tsp salt and 0.25 tsp pepper kooda whisk pannunga."},
+      {"text": "3 beaten muttaiyai oothi soft-a scramble pannunga.", "tip": "Fully set aagurathukku munnadiye இறக்குங்க."}
+    ],
+    "tips": ["Low heat-la cook panna creamy texture kidaikkum."]
+  },
+  "offline_2": {
+    "title": "Poondu Thakkali Rasam",
+    "description": "Traditional soothing rasam.",
+    "steps": [
+      {"text": "3 thakkaliya boil panni mash panni 2 cup water-la mix pannunga."},
+      {"text": "6 poondu pal and 1 tsp jeeragatha crush pannunga."},
+      {"text": "1 tbsp oil-la 0.5 tsp mustard seeds and karuveppilai thalippunga."},
+      {"text": "Poondu and thakkali juice oothi, 0.5 tsp turmeric and 1 tsp salt serunga."},
+      {"text": "Foam varum bothu kothamalli thuvvi erakkunga.", "tip": "Rasam romba boil aaga koodathu."}
+    ],
+    "tips": ["Hot rice kooda illana soup-a kudikkalam."]
+  },
+  "offline_3": {
+    "title": "Urulaikizhangu Pattani Fry",
+    "description": "Crispy spiced potato peas roast.",
+    "steps": [
+      {"text": "2 urulaikizhangu boil panni cubes-a cut pannunga."},
+      {"text": "1 tbsp oil-la 1 tsp kadugu thalichu, 1 vengayam saute pannunga."},
+      {"text": "100g pattani and 2 cut potato pieces serunga."},
+      {"text": "0.5 tsp turmeric, 1 tsp chilli powder and 1 tsp salt pottu 5 mins fry pannunga."}
+    ],
+    "tips": ["Crispy roast aaga low heat-la vainga."]
+  },
+  "offline_4": {
+    "title": "Vengayam Thakkali Chutney",
+    "description": "Spicy onion tomato chutney for idli dosa.",
+    "steps": [
+      {"text": "2 vengayam and 2 thakkaliya rough-a chop pannunga."},
+      {"text": "1 tbsp oil-la 3 red chillies, vengayam, thakkali pottu vadhakkunga."},
+      {"text": "Aarunathum 1 tsp salt pottu smooth-a grind pannunga."},
+      {"text": "1 tsp kadugu, karuveppilai thalichu chutney-la kottunga."}
+    ],
+    "tips": ["Nalla vadhakkuna 3 days fresh-a irukkum."]
+  },
+  "offline_5": {
+    "title": "Poondu Pepper Egg Fry",
+    "description": "Quick garlic pepper boiled egg roast.",
+    "steps": [
+      {"text": "2 egg boil panni half-a cut pannunga."},
+      {"text": "4 poondu crush panni 1 tbsp oil-la golden-a fry pannunga."},
+      {"text": "0.5 tsp pepper, 0.5 tsp salt pottu 2 boiled egg toss pannunga."}
+    ],
+    "tips": ["Pepper last-la potta karugaathu."]
+  },
+  "offline_6": {
+    "title": "Keerai Moong Dal Kootu",
+    "description": "Healthy spinach lentil kootu.",
+    "steps": [
+      {"text": "0.5 cup moong dal 1 cup water-la mash aagura varaikkum boil pannunga."},
+      {"text": "100g cut keerai, 1 thakkali, 0.5 tsp turmeric pottu 5 mins cook pannunga."},
+      {"text": "1 tbsp ghee-la 1 tsp jeeragam, 1 dry chilli thalichu kottunga."},
+      {"text": "1 tsp salt pottu mash panni erakkunga."}
+    ],
+    "tips": ["Desi ghee smell kootu-kku extra taste tharum."]
+  },
+  "offline_7": {
+    "title": "Vegetable Khichdi",
+    "description": "Comforting one-pot khichdi.",
+    "steps": [
+      {"text": "1 cup rice and 0.5 cup dal wash panni soak pannunga."},
+      {"text": "Cooker-la 1 tbsp ghee heat panni 1 tsp jeera, 1 onion, 1 tomato saute pannunga."},
+      {"text": "1 cut urulaikizhangu, 50g pattani, 0.5 tsp turmeric, 1 tsp salt serunga."},
+      {"text": "4 cup water oothi 3 whistles cook pannunga."}
+    ],
+    "tips": ["Melaiye hot ghee oothi serve pannunga."]
+  },
+  "offline_8": {
+    "title": "Spiced Thakkali Sadham",
+    "description": "Flavorful tomato rice.",
+    "steps": [
+      {"text": "2 cup cooked rice aara vainga."},
+      {"text": "2 tbsp oil-la whole spices, 1 onion, 3 thakkali saute pannunga."},
+      {"text": "1 tsp chilli powder, 1 tsp garam masala, 1 tsp salt add pannunga."},
+      {"text": "Thokku ready aana udane 2 cup rice pottu mix pannunga."}
+    ],
+    "tips": ["Basmati rice illana grain separate rice romba nallathu."]
+  },
+  "offline_9": {
+    "title": "Pachai Pattani Sundal",
+    "description": "Quick healthy evening snack.",
+    "steps": [
+      {"text": "1 cup pattani 0.5 tsp salt pottu soft-a boil pannunga."},
+      {"text": "1 tsp oil-la kadugu, urad dal, 1 green chilli thalippunga."},
+      {"text": "Boiled 1 cup pattani and 2 tbsp grated coconut pottu toss pannunga."}
+    ],
+    "tips": ["Coconut potta udane stove off pannidunga."]
+  },
+  "offline_10": {
+    "title": "Poondu Milagu Soup",
+    "description": "Warm soothing garlic pepper soup.",
+    "steps": [
+      {"text": "8 poondu crush panni 1 tsp butter-la saute pannunga."},
+      {"text": "2 cup water, 1 tsp jeeragam, 1 tsp milagu, 0.5 tsp salt add pannunga."},
+      {"text": "5 mins boil panni strain panni hot-a serve pannunga."}
+    ],
+    "tips": ["Rainy days-kku romba soothing soup."]
+  },
+  "offline_11": {
+    "title": "Crispy Vengaya Pakoda",
+    "description": "Crunchy onion pakoda for tea time.",
+    "steps": [
+      {"text": "2 vengayam thin slices-a cut pannunga."},
+      {"text": "1 cup besan, 2 tbsp rice flour, 1 tsp chilli powder, 1 tsp salt mix pannunga."},
+      {"text": "Light water sprinkle panni hot oil-la crispy-a deep fry pannunga."}
+    ],
+    "tips": ["Rice flour pakoda-vai crispy-a vaikkum."]
+  },
+  "offline_12": {
+    "title": "Cheese Thakkali Toast",
+    "description": "Quick melted cheese and tomato bread toast.",
+    "steps": [
+      {"text": "2 bread slices-la 1 tsp butter spread pannunga."},
+      {"text": "1 cut thakkali slices and 2 cheese slices vainga."},
+      {"text": "Pan-la cover panni cheese melt aagura varaikkum 3 mins toast pannunga."}
+    ],
+    "tips": ["Light pepper powder sprinkle panni enjoy pannunga."]
+  }
+}

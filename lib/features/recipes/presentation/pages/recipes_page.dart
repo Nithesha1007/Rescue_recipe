@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/di/injection.dart';
-import '../../../../core/models/ai_status.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
@@ -20,6 +20,7 @@ import '../../data/datasources/saved_recipe_repository.dart';
 import '../../domain/entities/diet_tag.dart';
 import '../../domain/entities/ranked_recipe.dart';
 import '../../domain/entities/recipe.dart';
+import '../../domain/entities/rescue_tier.dart';
 import '../../domain/services/dish_image_resolver.dart';
 import '../../domain/utils/recipe_query_parser.dart';
 import '../cubit/rescue_suggestions_cubit.dart';
@@ -160,10 +161,22 @@ class _RecipesPageState extends State<RecipesPage> {
     }
   }
 
+  int _countActiveFilters(RescueSuggestionsState state) {
+    int count = 0;
+    if (state.activeTimeFilter != null) count++;
+    if (state.activeFocusFilter != null && state.activeFocusFilter!.isNotEmpty) count++;
+    if (state.activeExcludeFilter != null && state.activeExcludeFilter!.isNotEmpty) count++;
+    if (state.dietPreference != DietTag.none) count++;
+    if (state.cuisinePreference != CuisineTag.any) count++;
+    return count;
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<RescueSuggestionsCubit, RescueSuggestionsState>(
       builder: (context, state) {
+        final activeFilterCount = _countActiveFilters(state);
+
         return Scaffold(
           appBar: AppBar(
             title: const Text('Rescue Plan'),
@@ -173,10 +186,38 @@ class _RecipesPageState extends State<RecipesPage> {
                 tooltip: 'Ask for a recipe by voice',
                 onPressed: () => _showConversationalVoiceDialog(context),
               ),
-              IconButton(
-                icon: const Icon(Icons.filter_list_rounded),
-                tooltip: 'Filter recipes',
-                onPressed: () => _openFilterSheet(context),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.filter_list_rounded),
+                    tooltip: 'Filter recipes',
+                    onPressed: () => _openFilterSheet(context),
+                  ),
+                  if (activeFilterCount > 0)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: AppColors.orange,
+                          shape: BoxShape.circle,
+                        ),
+                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        child: Text(
+                          '$activeFilterCount',
+                          style: context.text.labelSmall?.copyWith(
+                            color: AppColors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            height: 1,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
@@ -205,7 +246,7 @@ class _RecipesPageState extends State<RecipesPage> {
               vertical: AppSpacing.sm,
               child: Column(
                 children: [
-                  _buildAiStatusBar(context, source: state.source),
+                  _buildAiStatusBar(context, state: state),
                   _buildSegmentControls(context, state),
                   if (state.selectedSegment == 0)
                     _buildActiveFilterChips(context, state),
@@ -223,7 +264,7 @@ class _RecipesPageState extends State<RecipesPage> {
                           );
                         }
                         if (state.activeIngredients.isEmpty && state.selectedSegment != 1) {
-                          return _buildEmptyKitchenView(context);
+                          return _buildEmptyKitchenView(context, state);
                         }
                         if (state.displayRecipes.isEmpty) {
                           return _buildNoMatchesView(context, state);
@@ -241,71 +282,73 @@ class _RecipesPageState extends State<RecipesPage> {
     );
   }
 
-  Widget _buildAiStatusBar(BuildContext context, {RecipeSource? source}) {
-    if (source == RecipeSource.offline || source == RecipeSource.cachedAi) {
-      return Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
-        decoration: BoxDecoration(
-          color: AppColors.medium.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: AppColors.medium.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.offline_bolt, size: 14, color: AppColors.medium),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                'Offline recipes',
-                style: context.text.labelSmall?.copyWith(
-                  color: AppColors.medium,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    final geminiDs = sl.isRegistered<GeminiRemoteDataSource>()
-        ? sl<GeminiRemoteDataSource>()
-        : null;
-    final status = geminiDs?.lastStatus ?? const AiStatus(state: AiConnectionState.untested);
+  Widget _buildAiStatusBar(BuildContext context, {required RescueSuggestionsState state}) {
+    final config = sl.isRegistered<AppConfig>() ? sl<AppConfig>() : null;
+    final bool hasKey = config?.hasGeminiKey == true;
 
-    final (color, icon, text) = switch (status.state) {
-      AiConnectionState.ok => (AppColors.low, Icons.auto_awesome, 'AI recipes active (${status.activeModel ?? "flash"})'),
-      AiConnectionState.noKey => (AppColors.medium, Icons.offline_bolt, 'Running offline (No API key set)'),
-      AiConnectionState.authError => (AppColors.critical, Icons.key_off, 'Invalid API key (Using offline recipes)'),
-      AiConnectionState.quotaExceeded => (AppColors.medium, Icons.timer, 'Rate limited (Using offline recipes)'),
-      AiConnectionState.offline || AiConnectionState.timeout => (AppColors.medium, Icons.wifi_off, 'Offline recipes'),
-      _ => (AppColors.unknown, Icons.help_outline, 'Offline recipes'),
-    };
+    final String statusText;
+    final IconData statusIcon;
+    final Color statusColor;
+
+    if (!hasKey) {
+      statusText = 'No API key (bundled recipes active)';
+      statusIcon = Icons.key_off_rounded;
+      statusColor = AppColors.medium;
+    } else if (state.offlineReason != null) {
+      statusText = state.offlineReason!;
+      statusIcon = Icons.offline_bolt_rounded;
+      statusColor = AppColors.medium;
+    } else if (state.source == RecipeSource.gemini) {
+      statusText = 'AI recipes active';
+      statusIcon = Icons.auto_awesome_rounded;
+      statusColor = AppColors.low;
+    } else {
+      statusText = 'Bundled rescue recipes';
+      statusIcon = Icons.menu_book_rounded;
+      statusColor = AppColors.inkSoft;
+    }
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: statusColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          Icon(statusIcon, size: 14, color: statusColor),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              text,
-              style: context.text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.bold),
+              statusText,
+              style: context.text.labelSmall?.copyWith(
+                color: statusColor,
+                fontWeight: FontWeight.bold,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (state.offlineReason != null || !hasKey) ...[
+            const SizedBox(width: 6),
+            InkWell(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                context.read<RescueSuggestionsCubit>().forceRegenerate();
+              },
+              child: Text(
+                'Retry',
+                style: context.text.labelSmall?.copyWith(
+                  color: AppColors.orange,
+                  fontWeight: FontWeight.bold,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -354,11 +397,7 @@ class _RecipesPageState extends State<RecipesPage> {
 
   Widget _buildActiveFilterChips(BuildContext context, RescueSuggestionsState state) {
     final cubit = context.read<RescueSuggestionsCubit>();
-    final hasFilters = state.activeTimeFilter != null ||
-        state.activeFocusFilter != null ||
-        state.activeExcludeFilter != null ||
-        state.dietPreference != DietTag.none ||
-        state.cuisinePreference != CuisineTag.any;
+    final hasFilters = state.hasActiveFilters;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -379,22 +418,41 @@ class _RecipesPageState extends State<RecipesPage> {
           if (state.activeTimeFilter != null) ...[
             const SizedBox(width: AppSpacing.xs),
             InputChip(
-              label: Text('<= ${state.activeTimeFilter} min'),
+              avatar: const Icon(Icons.timer_outlined, size: 14),
+              label: Text('≤ ${state.activeTimeFilter} min'),
               onDeleted: () => cubit.applyFilter(maxMinutes: null),
             ),
           ],
-          if (state.activeFocusFilter != null) ...[
+          if (state.activeFocusFilter != null && state.activeFocusFilter!.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.xs),
             InputChip(
+              avatar: const Icon(Icons.eco_outlined, size: 14),
               label: Text('Using: ${state.activeFocusFilter}'),
               onDeleted: () => cubit.toggleFocusIngredient(state.activeFocusFilter!),
             ),
           ],
-          if (state.activeExcludeFilter != null) ...[
+          if (state.activeExcludeFilter != null && state.activeExcludeFilter!.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.xs),
             InputChip(
+              avatar: const Icon(Icons.block_rounded, size: 14),
               label: Text('No: ${state.activeExcludeFilter}'),
               onDeleted: () => cubit.applyFilter(excludeIngredient: ''),
+            ),
+          ],
+          if (state.dietPreference != DietTag.none) ...[
+            const SizedBox(width: AppSpacing.xs),
+            InputChip(
+              avatar: const Icon(Icons.restaurant_outlined, size: 14),
+              label: Text(state.dietPreference.displayName),
+              onDeleted: () => cubit.updateDiet(DietTag.none),
+            ),
+          ],
+          if (state.cuisinePreference != CuisineTag.any) ...[
+            const SizedBox(width: AppSpacing.xs),
+            InputChip(
+              avatar: const Icon(Icons.public_rounded, size: 14),
+              label: Text(state.cuisinePreference.displayName),
+              onDeleted: () => cubit.applyFilter(cuisine: CuisineTag.any),
             ),
           ],
           if (hasFilters) ...[
@@ -427,7 +485,38 @@ class _RecipesPageState extends State<RecipesPage> {
     );
   }
 
-  Widget _buildEmptyKitchenView(BuildContext context) {
+  Widget _buildEmptyKitchenView(BuildContext context, RescueSuggestionsState state) {
+    if (state.expiredIngredients.isNotEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.event_busy_rounded, size: 48, color: AppColors.critical),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'All kitchen items are expired',
+                style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Your items are past their shelf-life and excluded from active rescue planning for safety. Check food condition before using, or add new ingredients.',
+                style: context.text.bodyMedium?.copyWith(color: AppColors.inkSoft),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: () => context.read<NavigationCubit>().select(NavTab.kitchen),
+                icon: const Icon(Icons.kitchen_rounded),
+                label: const Text('Go to Kitchen'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Center(
       child: EmptyState(
         icon: Icons.kitchen_outlined,
@@ -449,12 +538,18 @@ class _RecipesPageState extends State<RecipesPage> {
         ),
       );
     }
+
+    final activeFilterText = state.activeFilterSummary;
+    final message = activeFilterText != null
+        ? 'No recipes match active filters ($activeFilterText). Try clearing or widening filters.'
+        : 'Try adjusting your filters to see more rescue ideas.';
+
     return Center(
       child: EmptyState(
         icon: Icons.filter_alt_off_outlined,
         title: 'No recipes match',
-        message: 'Try adjusting or clearing your filters to see more rescue ideas.',
-        actionLabel: 'Reset filters',
+        message: message,
+        actionLabel: 'Clear filters',
         onAction: () {
           context.read<RescueSuggestionsCubit>().resetFilters();
         },
@@ -474,17 +569,11 @@ class _RecipesPageState extends State<RecipesPage> {
         ? '$atRiskCount ${atRiskCount == 1 ? 'item needs' : 'items need'} attention soon'
         : 'Your food is in great shape!';
 
-    // Filter recipes for "More ideas" section
-    final cookNowRecipes = <RankedRecipe>[];
-    final almostThereRecipes = <RankedRecipe>[];
-
-    for (final r in recipes) {
-      if (r.missingIngredients.isNotEmpty) {
-        almostThereRecipes.add(r);
-      } else {
-        cookNowRecipes.add(r);
-      }
-    }
+    final tiers = state.tierSections;
+    final cookNow = tiers[RescueTierType.cookNow] ?? [];
+    final almostThere = tiers[RescueTierType.almostThere] ?? [];
+    final usesYourItems = tiers[RescueTierType.usesYourItems] ?? [];
+    final ideasForLater = tiers[RescueTierType.ideasForLater] ?? [];
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -507,6 +596,31 @@ class _RecipesPageState extends State<RecipesPage> {
             const SizedBox(height: AppSpacing.sm),
 
             if (state.selectedSegment == 0) ...[
+              // Expired items advisory chip if any exist in kitchen
+              if (state.expiredIngredients.isNotEmpty) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.critical.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.critical.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.critical),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          '${state.expiredIngredients.length} item(s) are past date in kitchen—check carefully before consumption.',
+                          style: context.text.labelSmall?.copyWith(color: AppColors.critical),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               // 1. Urgency Strip
               if (state.atRiskIngredients.isNotEmpty) ...[
                 UrgencyStrip(
@@ -564,26 +678,59 @@ class _RecipesPageState extends State<RecipesPage> {
               ],
             ],
 
-            // 4. More Ideas / Recipe Grid
+            // 4. Tiered Sections
             if (state.selectedSegment == 1) ...[
               _buildRecipeGrid(context, recipes),
             ] else ...[
-              if (cookNowRecipes.isNotEmpty) ...[
-                const SectionHeader(
-                  title: 'Cook Now',
-                  subtitle: 'Everything in stock - no grocery trips needed',
+              // Tier 1: Cook now
+              if (cookNow.isNotEmpty) ...[
+                const _SectionTierHeader(
+                  icon: Icons.bolt_rounded,
+                  iconColor: AppColors.orange,
+                  title: 'Cook now',
+                  subtitle: 'All main ingredients available in your kitchen',
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                _buildRecipeGrid(context, cookNowRecipes),
+                _buildRecipeGrid(context, cookNow),
                 const SizedBox(height: AppSpacing.lg),
               ],
-              if (almostThereRecipes.isNotEmpty) ...[
-                const SectionHeader(
-                  title: 'Almost There',
-                  subtitle: 'Missing 1 or 2 non-critical ingredients',
+
+              // Tier 2: Almost there
+              if (almostThere.isNotEmpty) ...[
+                const _SectionTierHeader(
+                  icon: Icons.hourglass_top_rounded,
+                  iconColor: AppColors.medium,
+                  title: 'Almost there',
+                  subtitle: 'Only 1-2 ingredients missing',
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                _buildRecipeGrid(context, almostThereRecipes),
+                _buildRecipeGrid(context, almostThere),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+
+              // Tier 3: Uses your items
+              if (usesYourItems.isNotEmpty) ...[
+                const _SectionTierHeader(
+                  icon: Icons.shopping_bag_outlined,
+                  iconColor: AppColors.orange,
+                  title: 'Uses your items',
+                  subtitle: 'Uses at least 1 ingredient from your kitchen',
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _buildRecipeGrid(context, usesYourItems),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+
+              // Tier 4: Ideas for later
+              if (ideasForLater.isNotEmpty) ...[
+                const _SectionTierHeader(
+                  icon: Icons.bookmark_added_outlined,
+                  iconColor: AppColors.inkSoft,
+                  title: 'Ideas for later',
+                  subtitle: 'Needs grocery shopping',
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _buildRecipeGrid(context, ideasForLater),
                 const SizedBox(height: AppSpacing.lg),
               ],
             ],
@@ -673,6 +820,54 @@ class _RecipesPageState extends State<RecipesPage> {
         context.read<RescueSuggestionsCubit>().toggleSaveRecipe(item.recipe);
         setState(() {});
       },
+    );
+  }
+}
+
+class _SectionTierHeader extends StatelessWidget {
+  const _SectionTierHeader({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Icon(icon, size: 18, color: iconColor),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: context.text.bodySmall?.copyWith(color: AppColors.inkSoft),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

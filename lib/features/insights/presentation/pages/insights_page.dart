@@ -397,31 +397,50 @@ class _InsightsPageState extends State<InsightsPage> {
               _buildHeroSummaryCard(context, summary, currency),
               const SizedBox(height: AppSpacing.md),
 
-              // 2. Core 2x2 Stats Grid
-              ResponsiveGrid(
-                spacing: AppSpacing.sm,
-                children: [
-                  StatTile(
-                    label: 'Rescued',
-                    value: '${summary.rescuedCount}',
-                    icon: Icons.eco_rounded,
-                  ),
-                  StatTile(
-                    label: 'Items Used',
-                    value: '${summary.usedCount}',
-                    icon: Icons.check_circle_outline_rounded,
-                  ),
-                  StatTile(
-                    label: 'Discarded',
-                    value: '${summary.discardedCount}',
-                    icon: Icons.delete_outline_rounded,
-                  ),
-                  StatTile(
-                    label: 'Saved (Estimated)',
-                    value: '$currency${summary.estimatedMoneySaved.toStringAsFixed(0)}',
-                    icon: Icons.savings_outlined,
-                  ),
-                ],
+              // 2. Core 2x2 Stats Grid with equal-height tiles (aspect ratio)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final itemWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
+
+                  return Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      SizedBox(
+                        width: itemWidth,
+                        child: StatTile(
+                          label: 'Rescued',
+                          value: '${summary.rescuedCount}',
+                          icon: Icons.eco_rounded,
+                        ),
+                      ),
+                      SizedBox(
+                        width: itemWidth,
+                        child: StatTile(
+                          label: 'Items Used',
+                          value: '${summary.usedCount}',
+                          icon: Icons.check_circle_outline_rounded,
+                        ),
+                      ),
+                      SizedBox(
+                        width: itemWidth,
+                        child: StatTile(
+                          label: 'Discarded',
+                          value: '${summary.discardedCount}',
+                          icon: Icons.delete_outline_rounded,
+                        ),
+                      ),
+                      SizedBox(
+                        width: itemWidth,
+                        child: StatTile(
+                          label: 'Saved (Estimated)',
+                          value: '$currency${summary.estimatedMoneySaved.toStringAsFixed(0)}',
+                          icon: Icons.savings_outlined,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
               if (summary.unpricedRescuedCount > 0) ...[
                 const SizedBox(height: 4),
@@ -687,34 +706,53 @@ class _InsightsPageState extends State<InsightsPage> {
           ),
           const SizedBox(height: AppSpacing.md),
 
-          // 28 Dots Grid (4 rows x 7 cols)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final dotSize = (constraints.maxWidth - (6 * 8)) / 7;
-              final size = dotSize.clamp(14.0, 24.0);
-
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: List.generate(
-                  summary.streakCalendar28Days.length,
-                  (index) {
-                    final isActive = summary.streakCalendar28Days[index];
-                    return Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isActive
-                            ? AppColors.low
-                            : theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-                      ),
-                    );
-                  },
+          // 28 Dots Grid (4 rows x 7 cols with Mon-Sun labels)
+          Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.xs),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Text('M', style: AppTypography.badgeTiny),
+                    Text('T', style: AppTypography.badgeTiny),
+                    Text('W', style: AppTypography.badgeTiny),
+                    Text('T', style: AppTypography.badgeTiny),
+                    Text('F', style: AppTypography.badgeTiny),
+                    Text('S', style: AppTypography.badgeTiny),
+                    Text('S', style: AppTypography.badgeTiny),
+                  ],
                 ),
-              );
-            },
+              ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final dotSize = (constraints.maxWidth - (6 * 8)) / 7;
+                  final size = dotSize.clamp(14.0, 24.0);
+
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: List.generate(
+                      summary.streakCalendar28Days.length,
+                      (index) {
+                        final isActive = summary.streakCalendar28Days[index];
+                        return Container(
+                          width: size,
+                          height: size,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isActive
+                                ? AppColors.low
+                                : theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
@@ -860,14 +898,19 @@ class _InsightsPageState extends State<InsightsPage> {
   Widget _buildAchievementsGrid(BuildContext context, InsightsSummary summary) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final itemWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
+        final halfWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
+        final count = summary.achievements.length;
 
         return Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
-          children: summary.achievements.map((achievement) {
+          children: summary.achievements.asMap().entries.map((entry) {
+            final index = entry.key;
+            final achievement = entry.value;
+            final isLastOdd = (count % 2 == 1) && (index == count - 1);
+
             return SizedBox(
-              width: itemWidth,
+              width: isLastOdd ? constraints.maxWidth : halfWidth,
               child: GestureDetector(
                 onTap: () => _showAchievementDetails(context, achievement),
                 child: AchievementBadge(

@@ -19,6 +19,10 @@ abstract interface class GeminiRemoteDataSource {
     required List<int> audioBytes,
     required String mimeType,
   });
+  Future<List<ExtractedIngredient>> extractFromImage({
+    required List<int> imageBytes,
+    required String mimeType,
+  });
   AiStatus get lastStatus;
   Future<AiStatus> testConnection();
 }
@@ -456,6 +460,133 @@ class GeminiRemoteDataSourceImpl implements GeminiRemoteDataSource {
       return knownCount >= 2;
     }
     return false;
+  }
+
+  @override
+  Future<List<ExtractedIngredient>> extractFromImage({
+    required List<int> imageBytes,
+    required String mimeType,
+  }) async {
+    if (!config.hasGeminiKey) {
+      throw const UnexpectedFailure('Gemini API key is not configured.');
+    }
+
+    final model = config.geminiModel;
+    final url = Uri.parse('$_geminiBaseUrl/models/$model:generateContent');
+    final base64Image = base64Encode(imageBytes);
+
+    const visionSystemInstruction =
+        'You are an expert culinary vision ingredient recognition engine for a food rescue app. '
+        'Analyze the user image of kitchen groceries, pantry, or fridge items. '
+        'Extract all distinct raw food ingredients visible in the image. '
+        'Limit to at most 15 items. '
+        'Never return non-food objects or glued names like "tomatopotato". '
+        'Return canonical, singular English ingredient names (e.g. "tomato", "bell pepper", "spinach", "milk", "onion"). '
+        'Estimate realistic quantities and standard units (e.g. "pcs", "g", "kg", "l", "cup", "bunch") if clear from image; otherwise set quantity to null. '
+        'Return a JSON array of items conforming strictly to the response schema.';
+
+    final requestBody = {
+      'system_instruction': {
+        'parts': [
+          {'text': visionSystemInstruction}
+        ]
+      },
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': 'Identify all food ingredients in this image for rescue planning.'},
+            {
+              'inline_data': {
+                'mime_type': mimeType,
+                'data': base64Image,
+              }
+            }
+          ]
+        }
+      ],
+      'generationConfig': {
+        'responseMimeType': 'application/json',
+        'temperature': 0.2,
+        'responseSchema': {
+          'type': 'ARRAY',
+          'items': {
+            'type': 'OBJECT',
+            'properties': {
+              'name': {'type': 'STRING'},
+              'quantity': {'type': 'NUMBER'},
+              'unit': {'type': 'STRING'},
+              'expiryPhrase': {'type': 'STRING'},
+              'confidence': {'type': 'NUMBER'}
+            },
+            'required': ['name']
+          }
+        }
+      }
+    };
+
+    final response = await _client.post(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': config.geminiApiKey,
+      },
+      body: jsonEncode(requestBody),
+    ).timeout(const Duration(seconds: 25));
+
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const UnexpectedFailure('Gemini API key is unauthorized or invalid.');
+    }
+    if (response.statusCode == 429) {
+      throw const UnexpectedFailure('AI quota exceeded. Please wait a moment and retry.');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw UnexpectedFailure('Gemini Vision failed with code ${response.statusCode}.');
+    }
+
+    try {
+      final Map<String, dynamic> body = jsonDecode(response.body) as Map<String, dynamic>;
+      final candidates = body['candidates'] as List<dynamic>?;
+      if (candidates == null || candidates.isEmpty) return const [];
+
+      final content = candidates.first['content'] as Map<String, dynamic>?;
+      final parts = content?['parts'] as List<dynamic>?;
+      final text = parts?.first['text'] as String?;
+      if (text == null || text.trim().isEmpty) return const [];
+
+      final dynamic jsonResult = jsonDecode(text);
+      if (jsonResult is! List) return const [];
+
+      final List<ExtractedIngredient> results = [];
+      for (final item in jsonResult) {
+        if (item is! Map<String, dynamic>) continue;
+        final rawName = (item['name'] as String?)?.trim();
+        if (rawName == null || rawName.isEmpty) continue;
+
+        // Skip glued or excessively long strings
+        if (rawName.length > 30 || rawName.contains('\n')) continue;
+
+        final canonical = IngredientVocabulary.resolve(rawName);
+        final qty = (item['quantity'] as num?)?.toDouble();
+        final unit = (item['unit'] as String?)?.trim();
+        final phrase = (item['expiryPhrase'] as String?)?.trim();
+        final confidence = (item['confidence'] as num?)?.toDouble() ?? 1.0;
+
+        if (confidence < 0.35) continue;
+
+        results.add(ExtractedIngredient(
+          name: canonical,
+          quantity: qty,
+          unit: unit?.isNotEmpty == true ? unit : null,
+          expiryPhrase: phrase?.isNotEmpty == true ? phrase : null,
+        ));
+      }
+
+      return results.take(15).toList();
+    } catch (e) {
+      DebugLogger.ai('Vision parsing error: $e');
+      throw const ParsingFailure('Failed to parse vision response.');
+    }
   }
 
   @override

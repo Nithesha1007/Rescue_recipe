@@ -86,13 +86,14 @@ void main() {
   late FakeUpdateDietPreference fakeUpdateDiet;
   late FakeSavedRecipeRepository fakeSavedRepo;
 
-  final testToday = DateTime(2026, 11, 28);
+  final now = DateTime.now();
+  final testToday = DateTime(now.year, now.month, now.day);
 
   final sampleIngredient = Ingredient(
     id: 'ing_1',
     name: 'tomato',
-    expiryDate: DateTime(2026, 11, 28),
-    addedAt: DateTime(2026, 11, 26),
+    expiryDate: DateTime(now.year, now.month, now.day),
+    addedAt: DateTime(now.year, now.month, now.day - 2),
   );
 
   const sampleRecipe = Recipe(

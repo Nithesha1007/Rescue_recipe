@@ -1,3 +1,4 @@
+import '../../features/shopping/presentation/cubit/shopping_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
@@ -607,5 +608,9 @@ Future<void> configureDependencies({
             : null,
       ),
     );
+  }
+
+  if (!sl.isRegistered<ShoppingCubit>()) {
+    sl.registerLazySingleton<ShoppingCubit>(ShoppingCubit.new);
   }
 }

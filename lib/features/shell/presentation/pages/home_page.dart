@@ -8,27 +8,26 @@ import '../../../../core/domain/expiry_priority.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
-import '../../../../core/widgets/ingredient_tile.dart';
-import '../../../../core/widgets/loading_skeleton.dart';
-import '../../../../core/widgets/priority_chip.dart';
-import '../../../../core/widgets/recipe_card.dart';
+import '../../../../core/widgets/freshness_ring.dart';
 import '../../../../core/widgets/responsive_builder.dart';
-import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/stat_tile.dart';
 import '../../../../core/widgets/voice_orb.dart';
 import '../../../../core/widgets/wave_clipper.dart';
-import '../../../ingredients/domain/entities/ingredient.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../ingredients/presentation/cubit/inventory_state.dart';
+import '../../../ingredients/presentation/widgets/add_ingredient_sheet.dart';
 import '../../../insights/presentation/cubit/insights_cubit.dart';
 import '../../../insights/presentation/cubit/insights_state.dart';
+import '../../../notifications/presentation/pages/notifications_center_page.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_cubit.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_state.dart';
-import '../../../recipes/presentation/pages/recipe_detail_page.dart';
+import '../../../recipes/presentation/widgets/ai_generate_sheet.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
+import '../../../shopping/presentation/pages/shopping_list_page.dart';
 import '../../../voice/presentation/bloc/voice_input_bloc.dart';
 import '../../../voice/presentation/bloc/voice_input_event.dart';
 import '../../../voice/presentation/pages/voice_input_page.dart';
+import '../../../voice/presentation/widgets/scan_ingredients_sheet.dart';
 import '../cubit/navigation_cubit.dart';
 
 const List<String> _foodWasteTips = [
@@ -81,6 +80,20 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _openAddSheet() {
+    AddIngredientSheet.show(
+      context,
+      onAdd: (ingredient, addAnother) async {
+        await context.read<InventoryCubit>().add(ingredient);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Added ${ingredient.displayName}')),
+          );
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return CustomScrollView(
@@ -90,33 +103,130 @@ class _HomePageState extends State<HomePage> {
           top: false,
           sliver: SliverToBoxAdapter(
             child: ContentContainer(
-              vertical: AppSpacing.xl,
+              vertical: AppSpacing.md,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // 1. Quick Actions Row (Add, Scan, Kitchen, Generate, Shopping)
+                  _buildQuickActionsRow(context),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 2. 4 Kitchen Overview Stat Cards in a 2x2 grid
+                  const _KitchenOverviewStatsGrid(),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 3. Score & Streak Tiles (equal height)
                   const _HomeScoreAndStreakSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  const _RescueRadarBarSection(),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 4. "Today's rescue mission" teaser from RescueSuggestionsCubit
+                  const _TodayRescueMissionTeaser(),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 5. "Expiring soon" cards with photo, quantity+unit, days left & "Use now" button
+                  const _ExpiringSoonCardsSection(),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // 6. Food Waste Tip Card
                   _FoodWasteTipCard(
                     tip: _foodWasteTips[_tipIndex],
                     onNext: _nextTip,
                   ),
                   const SizedBox(height: AppSpacing.xl),
-                  const _HomeExpiryAlertsSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  const _CookThisNowSection(),
-                  const SizedBox(height: AppSpacing.xl),
-                  const _UseTheseFirstSection(),
-                  const SizedBox(height: AppSpacing.xl),
+
+                  // 7. Expiry Disclaimer
                   const ExpiryDisclaimer(),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.xxl),
                 ],
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildQuickActionsRow(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: AppSpacing.xs),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _actionButton(
+              context,
+              icon: Icons.add_circle_outline_rounded,
+              label: 'Add',
+              color: AppColors.orange,
+              onTap: _openAddSheet,
+            ),
+            _actionButton(
+              context,
+              icon: Icons.photo_camera_rounded,
+              label: 'Scan',
+              color: AppColors.confettiBlue,
+              onTap: () => ScanIngredientsSheet.show(context),
+            ),
+            _actionButton(
+              context,
+              icon: Icons.kitchen_rounded,
+              label: 'Pantry',
+              color: AppColors.low,
+              onTap: () => context.read<NavigationCubit>().select(NavTab.kitchen),
+            ),
+            _actionButton(
+              context,
+              icon: Icons.auto_awesome_rounded,
+              label: 'Generate',
+              color: AppColors.confettiPurple,
+              onTap: () => AiGenerateSheet.show(context),
+            ),
+            _actionButton(
+              context,
+              icon: Icons.shopping_cart_outlined,
+              label: 'Shopping',
+              color: AppColors.lime,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ShoppingListPage()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _actionButton(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    final text = Theme.of(context).textTheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: 0.15),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(height: 4),
+            Text(label, style: text.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -153,35 +263,50 @@ class _HeroHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  greeting,
-                  style: text.headlineMedium?.copyWith(
-                    fontFamily: AppTypography.headingFont,
-                    color: tokens.onHero,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const SizedBox(width: 40),
+                    Expanded(
+                      child: Text(
+                        greeting,
+                        style: text.headlineSmall?.copyWith(
+                          fontFamily: AppTypography.headingFont,
+                          color: tokens.onHero,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.notifications_outlined, color: AppColors.white),
+                      tooltip: 'Notifications',
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NotificationsCenterPage()),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   AppStrings.tagline,
                   style: text.bodySmall?.copyWith(color: tokens.onHeroMuted),
                   textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 GestureDetector(
                   onTap: onSpeak,
                   child: const VoiceOrb(
-                    size: 130,
+                    size: 110,
                     semanticLabel: 'Tap to speak ingredients',
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Tap to speak what you have',
-                  style: text.bodyMedium?.copyWith(
+                  'Speak your ingredients',
+                  style: text.bodySmall?.copyWith(
                     color: tokens.onHeroMuted,
                     fontWeight: FontWeight.w500,
                   ),
@@ -189,21 +314,87 @@ class _HeroHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(
-                  width: 0,
-                  height: 0,
-                  child: OverflowBox(
-                    maxWidth: 0,
-                    maxHeight: 0,
-                    child: Text('Speak your ingredients'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _KitchenOverviewStatsGrid extends StatelessWidget {
+  const _KitchenOverviewStatsGrid();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<InventoryCubit, InventoryState>(
+      builder: (context, invState) {
+        return BlocBuilder<RescueSuggestionsCubit, RescueSuggestionsState>(
+          builder: (context, sugState) {
+            int total = 0;
+            int expiringSoon = 0;
+            int expired = 0;
+
+            if (invState is InventoryLoaded) {
+              total = invState.items.length;
+              final today = DateTime.now();
+              for (final i in invState.items) {
+                final p = i.priority(today: today);
+                if (p == ExpiryPriority.expired) expired++;
+                if (p == ExpiryPriority.critical || p == ExpiryPriority.high) expiringSoon++;
+              }
+            }
+
+            final recipesAvailable = sugState.cookableRecipesCount;
+
+            return LayoutBuilder(
+              builder: (ctx, constraints) {
+                final itemWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
+                return Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    SizedBox(
+                      width: itemWidth,
+                      child: StatTile(
+                        icon: Icons.kitchen_outlined,
+                        value: '$total',
+                        label: 'Total Items',
+                      ),
+                    ),
+                    SizedBox(
+                      width: itemWidth,
+                      child: StatTile(
+                        icon: Icons.timer_outlined,
+                        value: '$expiringSoon',
+                        label: 'Expiring Soon',
+                      ),
+                    ),
+                    SizedBox(
+                      width: itemWidth,
+                      child: StatTile(
+                        icon: Icons.error_outline_rounded,
+                        value: '$expired',
+                        label: 'Expired Items',
+                      ),
+                    ),
+                    SizedBox(
+                      width: itemWidth,
+                      child: StatTile(
+                        icon: Icons.restaurant_menu_rounded,
+                        value: '$recipesAvailable',
+                        label: 'Recipes Available',
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -235,7 +426,7 @@ class _HomeScoreAndStreakSection extends StatelessWidget {
                   child: StatTile(
                     value: '$score',
                     label: 'Rescue Score',
-                    caption: 'Illustrative game score',
+                    caption: 'Game score',
                     icon: Icons.star_outline_rounded,
                   ),
                 ),
@@ -250,7 +441,7 @@ class _HomeScoreAndStreakSection extends StatelessWidget {
                   child: StatTile(
                     value: '$streak ${streak == 1 ? "day" : "days"}',
                     label: 'Rescue Streak',
-                    caption: 'Illustrative streak',
+                    caption: 'Daily kitchen use',
                     icon: Icons.local_fire_department_outlined,
                   ),
                 ),
@@ -263,50 +454,21 @@ class _HomeScoreAndStreakSection extends StatelessWidget {
   }
 }
 
-class _RescueRadarBarSection extends StatelessWidget {
-  const _RescueRadarBarSection();
+class _TodayRescueMissionTeaser extends StatelessWidget {
+  const _TodayRescueMissionTeaser();
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<InventoryCubit, InventoryState>(
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+
+    return BlocBuilder<RescueSuggestionsCubit, RescueSuggestionsState>(
       builder: (context, state) {
-        if (state is! InventoryLoaded || state.items.isEmpty) {
+        if (state.allRankedPool.isEmpty) {
           return const SizedBox.shrink();
         }
 
-        final today = DateTime.now();
-        int critical = 0;
-        int high = 0;
-        int medium = 0;
-        int low = 0;
-        int expired = 0;
-
-        for (final item in state.items) {
-          final p = item.priority(today: today);
-          switch (p) {
-            case ExpiryPriority.critical:
-              critical++;
-              break;
-            case ExpiryPriority.high:
-              high++;
-              break;
-            case ExpiryPriority.medium:
-              medium++;
-              break;
-            case ExpiryPriority.low:
-              low++;
-              break;
-            case ExpiryPriority.expired:
-              expired++;
-              break;
-            default:
-              break;
-          }
-        }
-
-        final total = state.items.length;
-        final theme = Theme.of(context);
-
+        final top = state.allRankedPool.first;
         return AppCard(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
@@ -316,62 +478,39 @@ class _RescueRadarBarSection extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
-                    child: Text(
-                      'Rescue Radar',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    '$total active items',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              // Multi-segment progress bar
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: SizedBox(
-                  height: 10,
-                  child: Row(
-                    children: [
-                      if (expired > 0)
-                        Expanded(flex: expired, child: Container(color: AppColors.expired)),
-                      if (critical > 0)
-                        Expanded(flex: critical, child: Container(color: AppColors.critical)),
-                      if (high > 0)
-                        Expanded(flex: high, child: Container(color: AppColors.orange)),
-                      if (medium > 0)
-                        Expanded(flex: medium, child: Container(color: AppColors.medium)),
-                      if (low > 0)
-                        Expanded(flex: low, child: Container(color: AppColors.low)),
-                      if (total - (expired + critical + high + medium + low) > 0)
+                    child: Row(
+                      children: [
+                        const Icon(Icons.flash_on_rounded, color: AppColors.orange, size: 20),
+                        const SizedBox(width: 4),
                         Expanded(
-                          flex: total - (expired + critical + high + medium + low),
-                          child: Container(color: AppColors.unknown),
+                          child: Text(
+                            "Today's Rescue Mission",
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.orange,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: 4,
-                children: [
-                  if (critical > 0) _legendItem(context, AppColors.critical, '$critical Critical'),
-                  if (high > 0) _legendItem(context, AppColors.orange, '$high High'),
-                  if (medium > 0) _legendItem(context, AppColors.medium, '$medium Medium'),
-                  if (low > 0) _legendItem(context, AppColors.low, '$low Fresh'),
-                  if (expired > 0) _legendItem(context, AppColors.expired, '$expired Expired'),
+                  TextButton(
+                    onPressed: () => context.read<NavigationCubit>().select(NavTab.recipes),
+                    child: const Text('View Plan'),
+                  ),
                 ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                top.recipe.title,
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Uses ${top.recipe.ingredients.take(2).map((i) => i.name).join(" and ")} • Ready in ${top.recipe.minutes} mins',
+                style: text.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -379,24 +518,121 @@ class _RescueRadarBarSection extends StatelessWidget {
       },
     );
   }
+}
 
-  Widget _legendItem(BuildContext context, Color color, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+class _ExpiringSoonCardsSection extends StatelessWidget {
+  const _ExpiringSoonCardsSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+
+    return BlocBuilder<InventoryCubit, InventoryState>(
+      builder: (context, state) {
+        if (state is! InventoryLoaded) return const SizedBox.shrink();
+
+        final today = DateTime.now();
+        final expiringItems = state.items.where((i) {
+          final p = i.priority(today: today);
+          return p == ExpiryPriority.critical || p == ExpiryPriority.high;
+        }).toList();
+
+        if (expiringItems.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Expiring Soon',
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => context.read<NavigationCubit>().select(NavTab.kitchen),
+                  child: const Text('See All'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              height: 128,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: expiringItems.length,
+                separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+                itemBuilder: (ctx, idx) {
+                  final item = expiringItems[idx];
+                  final days = item.daysLeft(today: today);
+
+                  return Container(
+                    width: 280,
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      children: [
+                        FreshnessRing(
+                          daysLeft: days,
+                          ingredientName: item.name,
+                          size: 44,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                item.displayName,
+                                style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${item.quantityLabel} • ${days == null ? "No date" : days <= 0 ? "Expires today!" : "$days days left"}',
+                                style: text.labelSmall?.copyWith(
+                                  color: (days != null && days <= 0) ? AppColors.critical : theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: (days != null && days <= 0) ? FontWeight.bold : FontWeight.normal,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 6),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () {
+                                    context.read<NavigationCubit>().select(NavTab.recipes);
+                                  },
+                                  child: const Text('Use now', style: AppTypography.chipLabel),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -461,225 +697,6 @@ class _FoodWasteTipCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _HomeExpiryAlertsSection extends StatelessWidget {
-  const _HomeExpiryAlertsSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<InventoryCubit, InventoryState>(
-      builder: (context, state) {
-        if (state is InventoryLoaded) {
-          final today = DateTime.now();
-          final urgentOrExpired = state.items.where((i) {
-            final p = i.priority(today: today);
-            return p == ExpiryPriority.expired || p == ExpiryPriority.critical;
-          }).toList();
-
-          if (urgentOrExpired.isEmpty) {
-            return const SizedBox.shrink();
-          }
-
-          final text = context.text;
-          final scheme = context.colors;
-
-          return AppCard(
-            color: AppColors.critical.withValues(alpha: 0.08),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      color: AppColors.critical,
-                      size: AppSizes.icon,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Expiry Alerts',
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.critical,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        context.read<NavigationCubit>().select(NavTab.kitchen);
-                      },
-                      child: const Text('Manage'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Expired: check before use or discard. Look, smell, and taste to decide if edible.',
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                for (final item in urgentOrExpired.take(3)) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                    child: Row(
-                      children: [
-                        PriorityChip(priority: item.priority(today: today)),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            item.displayName,
-                            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Text(
-                          item.priority(today: today) == ExpiryPriority.expired
-                              ? 'Expired'
-                              : 'Expires today',
-                          style: text.labelSmall?.copyWith(
-                            color: AppColors.critical,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        }
-        return const SizedBox.shrink();
-      },
-    );
-  }
-}
-
-class _CookThisNowSection extends StatelessWidget {
-  const _CookThisNowSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<RescueSuggestionsCubit, RescueSuggestionsState>(
-      builder: (context, state) {
-        if (state.isLoading) {
-          return const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionHeader(
-                title: 'Cook this now',
-                subtitle: 'Finding rescue recipes for what is expiring...',
-              ),
-              SizedBox(height: AppSpacing.md),
-              LoadingSkeletonList(count: 2),
-            ],
-          );
-        }
-
-        if (state.allRankedPool.isNotEmpty) {
-          final topRecipes = state.allRankedPool.take(3).toList();
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionHeader(
-                title: 'Cook this now',
-                subtitle: 'Highest rescue-impact recipes using your current food.',
-                actionLabel: 'See all (${state.allRankedPool.length})',
-                onAction: () {
-                  context.read<NavigationCubit>().select(NavTab.recipes);
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              for (int i = 0; i < topRecipes.length; i++) ...[
-                RecipeCard(
-                  featured: i == 0,
-                  recipe: topRecipes[i].recipe,
-                  title: topRecipes[i].recipe.title,
-                  reason: topRecipes[i].reason,
-                  minutes: topRecipes[i].recipe.minutes,
-                  badges: topRecipes[i].badges.map((b) => b.label).toList(),
-                  substitution: topRecipes[i].recipe.substitutions.isNotEmpty
-                      ? '${topRecipes[i].recipe.substitutions.first.missingIngredient} → ${topRecipes[i].recipe.substitutions.first.substitute}'
-                      : null,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => RecipeDetailPage(rankedRecipe: topRecipes[i]),
-                      ),
-                    );
-                  },
-                ),
-                if (i < topRecipes.length - 1) const SizedBox(height: AppSpacing.md),
-              ],
-            ],
-          );
-        }
-
-        return const SizedBox.shrink();
-      },
-    );
-  }
-}
-
-class _UseTheseFirstSection extends StatelessWidget {
-  const _UseTheseFirstSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<InventoryCubit, InventoryState>(
-      builder: (context, state) {
-        if (state is InventoryLoading) {
-          return const LoadingSkeletonList(count: 3);
-        }
-
-        if (state is InventoryLoaded) {
-          final today = DateTime.now();
-          final urgent = state.items.where((i) {
-            final p = i.priority(today: today);
-            return p == ExpiryPriority.critical || p == ExpiryPriority.high;
-          }).toList();
-
-          if (urgent.isEmpty) {
-            return const SizedBox.shrink();
-          }
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionHeader(
-                title: 'Use these first',
-                subtitle: 'Items at critical or high risk of expiring.',
-                actionLabel: 'See all',
-                onAction: () {
-                  context.read<NavigationCubit>().select(NavTab.kitchen);
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              for (final Ingredient item in urgent.take(3)) ...[
-                IngredientTile(
-                  name: item.displayName,
-                  quantityLabel: item.quantityLabel,
-                  daysLeft: item.daysLeft(today: today),
-                  priority: item.priority(today: today),
-                  onTap: () {
-                    context.read<NavigationCubit>().select(NavTab.kitchen);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-            ],
-          );
-        }
-
-        return const SizedBox.shrink();
-      },
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,11 +11,13 @@ import '../../../../core/widgets/responsive_builder.dart';
 import '../../../cooking/presentation/pages/cooking_page.dart';
 import '../../../cooking/presentation/widgets/language_chip_switcher.dart';
 import '../../../settings/domain/entities/user_preferences.dart';
+import '../../../shopping/presentation/cubit/shopping_cubit.dart';
 import '../../data/datasources/saved_recipe_repository.dart';
 import '../../domain/entities/ranked_recipe.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/recipe_ingredient.dart';
 import '../../domain/services/dish_image_resolver.dart';
+import '../../domain/services/media_resolver.dart';
 import '../../domain/services/step_ingredient_linker.dart';
 import '../../domain/services/video_cooking_helper.dart';
 import '../../domain/usecases/translate_recipe_content.dart';
@@ -41,6 +44,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   GuideLanguage _selectedLanguage = GuideLanguage.english;
   bool _isTranslating = false;
 
+  String? _photoCredit;
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +67,21 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   }
 
   Future<void> _resolveImage() async {
+    if (sl.isRegistered<MediaResolver>()) {
+      final res = await sl<MediaResolver>().resolveRecipeMedia(
+        recipeTitle: _currentRecipe.title,
+        imageQuery: _currentRecipe.imageQuery,
+        cuisine: _currentRecipe.cuisine,
+      );
+      if (mounted && res != null) {
+        setState(() {
+          _photoUrl = res.url;
+          _photoCredit = res.creditText;
+        });
+        return;
+      }
+    }
+
     if (sl.isRegistered<DishImageResolver>()) {
       final url = await sl<DishImageResolver>().resolvePhotoUrl(
         imageQuery: _currentRecipe.imageQuery,
@@ -288,7 +308,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                       // Video Help Button
                       OutlinedButton.icon(
                         icon: const Icon(Icons.play_circle_outline_rounded, color: AppColors.critical),
-                        label: const Text('Watch video on YouTube'),
+                        label: const Text('Watch video (Opens YouTube)'),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(44),
                           side: BorderSide(color: scheme.outlineVariant),
@@ -308,10 +328,10 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                       const SizedBox(height: AppSpacing.md),
 
                       // Photo credit
-                      if (_photoUrl != null)
+                      if (_photoCredit != null || _photoUrl != null)
                         Center(
                           child: Text(
-                            'Photos from Wikipedia under CC-BY-SA',
+                            _photoCredit ?? 'Photos from Wikipedia under CC-BY-SA',
                             style: text.labelSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -598,12 +618,31 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
               'Ingredients (${ingredients.length})',
               style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
-            if (missing.isNotEmpty)
+            if (missing.isNotEmpty) ...[
+              TextButton.icon(
+                icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
+                label: const Text('Add to shopping list'),
+                onPressed: () {
+                  final shoppingCubit = context.read<ShoppingCubit>();
+                  for (final m in missing) {
+                    shoppingCubit.addItem(
+                      name: m.name,
+                      quantity: m.quantity,
+                      unit: m.unit,
+                      sourceRecipeTitle: _currentRecipe.title,
+                    );
+                  }
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Added ${missing.length} missing items to shopping list!')),
+                  );
+                },
+              ),
               TextButton.icon(
                 icon: const Icon(Icons.copy_rounded, size: 16),
                 label: const Text('Copy missing'),
                 onPressed: _copyMissingItems,
               ),
+            ],
           ],
         ),
         const SizedBox(height: AppSpacing.xs),

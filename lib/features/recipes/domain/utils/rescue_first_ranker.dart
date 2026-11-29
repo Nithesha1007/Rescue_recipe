@@ -5,11 +5,15 @@ import '../entities/diet_tag.dart';
 import '../entities/ranked_recipe.dart';
 import '../entities/recipe.dart';
 import '../entities/recipe_ingredient.dart';
+import '../entities/rescue_tier.dart';
 import 'ingredient_matcher.dart';
 import 'reason_validator.dart';
 
-/// Pure Dart ranking engine implementing the Rescue-First formula:
-/// score = 0.45 * coverage + 0.30 * availability + 0.15 * speed + 0.10 * preference
+/// Pure Dart ranking engine implementing the 4-tier Rescue-First system:
+/// 1. "Cook now": All required non-staple ingredients available (missing == 0).
+/// 2. "Almost there": 1 to 2 required ingredients missing.
+/// 3. "Uses your items": At least 1 active inventory item used (missing > 2).
+/// 4. "Ideas for later": Zero active items used, needs grocery shopping.
 class RescueFirstRanker {
   RescueFirstRanker._();
 
@@ -35,8 +39,35 @@ class RescueFirstRanker {
     }
   }
 
+  /// Categorizes ranked recipes into the 4 user-facing tiers.
+  static Map<RescueTierType, List<RankedRecipe>> categorizeTiers(List<RankedRecipe> rankedList) {
+    final Map<RescueTierType, List<RankedRecipe>> tiers = {
+      RescueTierType.cookNow: <RankedRecipe>[],
+      RescueTierType.almostThere: <RankedRecipe>[],
+      RescueTierType.usesYourItems: <RankedRecipe>[],
+      RescueTierType.ideasForLater: <RankedRecipe>[],
+    };
+
+    for (final r in rankedList) {
+      final missingCount = r.missingIngredients.length + r.needMoreIngredients.length;
+      final usedCount = r.recipe.ingredients.length - r.missingIngredients.length;
+
+      if (missingCount == 0 && usedCount > 0) {
+        tiers[RescueTierType.cookNow]!.add(r);
+      } else if (missingCount >= 1 && missingCount <= 2 && usedCount > 0) {
+        tiers[RescueTierType.almostThere]!.add(r);
+      } else if (usedCount > 0 && r.availabilityScore > 0) {
+        tiers[RescueTierType.usesYourItems]!.add(r);
+      } else {
+        tiers[RescueTierType.ideasForLater]!.add(r);
+      }
+    }
+
+    return tiers;
+  }
+
   /// Ranks [recipes] against active [inventory] items using [dietPreference] and [cuisinePreference].
-  /// Expired, used, or discarded items in [inventory] are strictly excluded.
+  /// Never returns empty if [recipes] is non-empty unless excluded by strict diet preferences.
   static List<RankedRecipe> rank({
     required List<Recipe> recipes,
     required List<Ingredient> inventory,
@@ -112,20 +143,10 @@ class RescueFirstRanker {
         }
       }
 
-      // Rule: Drop recipes that use zero active inventory ingredients
-      if (usedActiveIngredients.isEmpty) {
-        continue;
-      }
-
       // 1. Availability calculation
       final double availabilityScore = requiredCount == 0
           ? 1.0
           : (availableRequiredCount / requiredCount).clamp(0.0, 1.0);
-
-      // Rule: Drop recipes with availability below 0.4 (too many missing)
-      if (availabilityScore < 0.4) {
-        continue;
-      }
 
       // 2. Coverage calculation
       final int usedExpiringWeight = usedExpiringIngredients.fold<int>(
@@ -140,7 +161,7 @@ class RescueFirstRanker {
       // 3. Speed calculation: clamp(1 - (minutes - 10) / 50, 0, 1)
       final double speedScore = (1.0 - (recipe.minutes - 10) / 50.0).clamp(0.0, 1.0);
 
-      // 4. Preference score: Average of diet and cuisine components (maintaining 0.10 weight)
+      // 4. Preference score: Average of diet and cuisine components
       final double dietComponent = dietPreference == DietTag.none ? 0.5 : 1.0;
       final double preferenceScore;
       if (cuisinePreference == CuisineTag.any) {
@@ -154,11 +175,24 @@ class RescueFirstRanker {
         preferenceScore = (dietComponent + cuisineComponent) / 2.0;
       }
 
-      // Total Score
-      final double totalScore = (coverageWeight * coverageScore) +
+      // Total Score - Base calculation
+      double totalScore = (coverageWeight * coverageScore) +
           (availabilityWeight * availabilityScore) +
           (speedWeight * speedScore) +
           (preferenceWeight * preferenceScore);
+
+      // Tier-based score anchoring to guarantee proper ordering:
+      // Cook now (missing == 0 & used > 0) -> +2.0 bonus
+      // Almost there (missing 1-2 & used > 0) -> +1.0 bonus
+      // Uses your items (used > 0) -> +0.3 bonus
+      // Ideas for later (used == 0) -> no bonus
+      if (missingIngredients.isEmpty && needMoreIngredients.isEmpty && usedActiveIngredients.isNotEmpty) {
+        totalScore += 2.0;
+      } else if ((missingIngredients.length + needMoreIngredients.length) <= 2 && usedActiveIngredients.isNotEmpty) {
+        totalScore += 1.0;
+      } else if (usedActiveIngredients.isNotEmpty) {
+        totalScore += 0.3;
+      }
 
       // Matched expiring items details
       final List<MatchedExpiringIngredient> matchedExpiring =
@@ -179,17 +213,24 @@ class RescueFirstRanker {
         ));
       }
 
-      if (missingIngredients.isEmpty && needMoreIngredients.isEmpty) {
+      if (missingIngredients.isEmpty && needMoreIngredients.isEmpty && usedActiveIngredients.isNotEmpty) {
         badges.add(const RankedBadge(
           badge: RecipeBadge.allOnHand,
           label: 'All on hand',
         ));
       } else if (missingIngredients.isNotEmpty || needMoreIngredients.isNotEmpty) {
         final count = missingIngredients.length + needMoreIngredients.length;
-        badges.add(RankedBadge(
-          badge: RecipeBadge.missing,
-          label: 'Missing $count item${count > 1 ? 's' : ''}',
-        ));
+        if (usedActiveIngredients.isEmpty) {
+          badges.add(const RankedBadge(
+            badge: RecipeBadge.missing,
+            label: 'Needs shopping',
+          ));
+        } else {
+          badges.add(RankedBadge(
+            badge: RecipeBadge.missing,
+            label: 'Missing $count item${count > 1 ? 's' : ''}',
+          ));
+        }
       }
 
       if (recipe.minutes <= 20) {
@@ -202,12 +243,13 @@ class RescueFirstRanker {
       final coveredCount = usedExpiringIngredients.length;
       final totalCount = expiringItems.length;
 
-      // Construct verified reason (validated for safety and disclaimers)
+      // Construct verified reason
       final rawReason = _buildSpecificReason(
         recipe: recipe,
         usedExpiringItems: usedExpiringIngredients.toList(),
         today: todayDate,
         isAllOnHand: missingIngredients.isEmpty && needMoreIngredients.isEmpty,
+        usedActiveCount: usedActiveIngredients.length,
       );
       final validatedReason = ReasonValidator.sanitize(rawReason);
 
@@ -264,6 +306,7 @@ class RescueFirstRanker {
     required List<Ingredient> usedExpiringItems,
     required DateTime today,
     required bool isAllOnHand,
+    required int usedActiveCount,
   }) {
     if (usedExpiringItems.isNotEmpty) {
       final parts = usedExpiringItems.take(2).map((item) {
@@ -275,10 +318,14 @@ class RescueFirstRanker {
       return 'Rescues your $parts';
     }
 
-    if (isAllOnHand) {
+    if (isAllOnHand && usedActiveCount > 0) {
       return 'Makes the most of what you already have.';
     }
 
-    return 'Uses your active ingredients with minimal extra items needed';
+    if (usedActiveCount > 0) {
+      return 'Uses your active ingredients with minimal extra items needed';
+    }
+
+    return 'Delicious dish idea for your kitchen inspiration';
   }
 }

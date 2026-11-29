@@ -20,7 +20,8 @@ class SpokenStrings {
     switch (lang) {
       case GuideLanguage.tamil:
         return 'இது முதல் படி.';
-      case GuideLanguage.hindi:        return 'यह पहला चरण है।';
+      case GuideLanguage.hindi:
+        return 'यह पहला चरण है।';
       case GuideLanguage.tanglish:
         return 'Idhu mudhal step.';
       case GuideLanguage.english:
@@ -83,13 +84,13 @@ class SpokenStrings {
   static String timerStarted(int minutes, GuideLanguage lang) {
     switch (lang) {
       case GuideLanguage.tamil:
-        return '$minutes நிமிட டைமர் துவங்கியது.';
+        return '$minutes நிமிடங்களுக்கான டைமர் ஆரம்பிக்கப்பட்டது.';
       case GuideLanguage.hindi:
         return '$minutes मिनट का टाइमर शुरू हो गया है।';
       case GuideLanguage.tanglish:
-        return '$minutes minutes timer start aayiduchu.';
+        return '$minutes minutes timer start panniyaachu.';
       case GuideLanguage.english:
-        return 'Timer started for $minutes minute${minutes == 1 ? '' : 's'}.';
+        return 'Timer started for $minutes ${minutes == 1 ? "minute" : "minutes"}.';
     }
   }
 
@@ -181,6 +182,72 @@ class SpokenStrings {
         return 'Note: Samakkuradhukku munnadi ingredients nallaa irukaa-nu check pannikonga.';
       case GuideLanguage.english:
         return 'Reminder: Always inspect ingredients for quality and safety before cooking.';
+    }
+  }
+
+  // --- UI Action Labels & Button Text ---
+  static String btnPrevious(GuideLanguage lang) {
+    switch (lang) {
+      case GuideLanguage.tamil:
+        return 'முந்தைய';
+      case GuideLanguage.hindi:
+        return 'पिछला';
+      case GuideLanguage.tanglish:
+        return 'Back';
+      case GuideLanguage.english:
+        return 'Back';
+    }
+  }
+
+  static String btnNext(GuideLanguage lang) {
+    switch (lang) {
+      case GuideLanguage.tamil:
+        return 'அடுத்தது';
+      case GuideLanguage.hindi:
+        return 'अगला';
+      case GuideLanguage.tanglish:
+        return 'Next';
+      case GuideLanguage.english:
+        return 'Next';
+    }
+  }
+
+  static String btnRepeat(GuideLanguage lang) {
+    switch (lang) {
+      case GuideLanguage.tamil:
+        return 'மீண்டும்';
+      case GuideLanguage.hindi:
+        return 'दोहराएँ';
+      case GuideLanguage.tanglish:
+        return 'Repeat';
+      case GuideLanguage.english:
+        return 'Repeat';
+    }
+  }
+
+  static String btnFinish(GuideLanguage lang) {
+    switch (lang) {
+      case GuideLanguage.tamil:
+        return 'முடிந்தது';
+      case GuideLanguage.hindi:
+        return 'समाप्त';
+      case GuideLanguage.tanglish:
+        return 'Finish';
+      case GuideLanguage.english:
+        return 'Finish';
+    }
+  }
+
+  static String voiceHint(GuideLanguage lang) {
+    switch (lang) {
+      case GuideLanguage.tamil:
+        return 'சொல்லுங்கள்: "அடுத்தது", "மீண்டும்", "டைமர்", "முடிந்தது"';
+      case GuideLanguage.hindi:
+        return 'बोलिए: "अगला", "दोहराओ", "टाइमर", "समाप्त"';
+      case GuideLanguage.tanglish:
+        return 'Say: "Next", "Repeat", "Timer", "Finish"';
+      case GuideLanguage.english:
+        return 'Say "Next", "Previous", "Repeat", or "Timer"';
     }
   }
 }

@@ -95,6 +95,11 @@ class _FakeGeminiRemoteDataSource implements GeminiRemoteDataSource {
         ingredients: [],
       );
   @override
+  Future<List<ExtractedIngredient>> extractFromImage({
+    required List<int> imageBytes,
+    required String mimeType,
+  }) async => [];
+  @override
   Future<AiStatus> testConnection() async => const AiStatus(state: AiConnectionState.ok);
 }
 

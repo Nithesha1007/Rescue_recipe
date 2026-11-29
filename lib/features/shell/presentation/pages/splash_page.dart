@@ -225,13 +225,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Widget _buildLanguagePage() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 100,
-            height: 100,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: context.colors.primaryContainer,
               shape: BoxShape.circle,
@@ -240,51 +240,39 @@ class _OnboardingPageState extends State<OnboardingPage> {
               child: Text('🌐', style: AppTypography.displayEmoji),
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Choose Your Languages',
             textAlign: TextAlign.center,
             style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             'Speak naturally in Tamil, Hindi, or English. RescueRecipe understands all three.',
             textAlign: TextAlign.center,
             style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.md),
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Voice Input Mode', style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: AppSpacing.xs),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<VoiceInputLanguage>(
-                    isExpanded: true,
-                    value: _voiceLang,
-                    items: const [
-                      DropdownMenuItem(
-                        value: VoiceInputLanguage.auto,
-                        child: Text('Auto (AI) - Tamil, Hindi, English, Mixed'),
-                      ),
-                      DropdownMenuItem(
-                        value: VoiceInputLanguage.english,
-                        child: Text('Live - English (India)'),
-                      ),
-                      DropdownMenuItem(
-                        value: VoiceInputLanguage.tamil,
-                        child: Text('Live - Tamil (தமிழ்)'),
-                      ),
-                      DropdownMenuItem(
-                        value: VoiceInputLanguage.hindi,
-                        child: Text('Live - Hindi (हिंदी)'),
-                      ),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) setState(() => _voiceLang = val);
-                    },
-                  ),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: VoiceInputLanguage.values.map((v) {
+                    final isSel = _voiceLang == v;
+                    return ChoiceChip(
+                      label: Text(v.label),
+                      selected: isSel,
+                      selectedColor: AppColors.orange,
+                      onSelected: (selected) {
+                        if (selected) setState(() => _voiceLang = v);
+                      },
+                    );
+                  }).toList(),
                 ),
               ],
             ),
@@ -296,20 +284,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
               children: [
                 Text('Cooking Guide Language', style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: AppSpacing.xs),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<GuideLanguage>(
-                    isExpanded: true,
-                    value: _guideLang,
-                    items: const [
-                      DropdownMenuItem(value: GuideLanguage.english, child: Text('English')),
-                      DropdownMenuItem(value: GuideLanguage.tamil, child: Text('Tamil (தமிழ்)')),
-                      DropdownMenuItem(value: GuideLanguage.hindi, child: Text('Hindi (हिंदी)')),
-                      DropdownMenuItem(value: GuideLanguage.tanglish, child: Text('Tanglish (Tamil in English)')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) setState(() => _guideLang = val);
-                    },
-                  ),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: GuideLanguage.values.map((g) {
+                    final isSel = _guideLang == g;
+                    return ChoiceChip(
+                      label: Text(g.label),
+                      selected: isSel,
+                      selectedColor: AppColors.orange,
+                      onSelected: (selected) {
+                        if (selected) setState(() => _guideLang = g);
+                      },
+                    );
+                  }).toList(),
                 ),
               ],
             ),
@@ -321,13 +309,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Widget _buildProfilePage() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 100,
-            height: 100,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: context.colors.primaryContainer,
               shape: BoxShape.circle,
@@ -336,19 +324,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
               child: Text('🧑‍🍳', style: AppTypography.displayEmoji),
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Your Kitchen Profile',
             textAlign: TextAlign.center,
             style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             'Customize your dietary needs and household size for perfectly portioned recipes.',
             textAlign: TextAlign.center,
             style: context.text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _nameController,
             decoration: const InputDecoration(
@@ -373,10 +361,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       label: Text(tag.displayName),
                       selected: isSel,
                       selectedColor: AppColors.orange,
-                      labelStyle: TextStyle(
-                        color: isSel ? AppColors.white : null,
-                        fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                      ),
                       onSelected: (selected) {
                         if (selected) setState(() => _diet = tag);
                       },
@@ -414,14 +398,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 
   Widget _buildHowItWorksPage() {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 100,
-            height: 100,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
               color: context.colors.primaryContainer,
               shape: BoxShape.circle,
@@ -430,16 +414,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
               child: Text('🌱', style: AppTypography.displayEmoji),
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Rescue Food in 3 Steps',
             textAlign: TextAlign.center,
             style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           _buildStepRow('1', 'Speak Ingredients', 'Say items in plain words with natural expiry phrases like "use in 3 days".'),
           const SizedBox(height: AppSpacing.md),
-          _buildStepRow('2', 'Rescue-First Ranking', '0ms local pure Dart algorithm ranks recipes that save your most critical food first.'),
+          _buildStepRow('2', 'Rescue-First Ranking', 'Smart ranking puts the food that expires first at the top.'),
           const SizedBox(height: AppSpacing.md),
           _buildStepRow('3', 'Cook Hands-Free', 'Step-by-step guidance recites exact quantities and responds to voice commands.'),
         ],

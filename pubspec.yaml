@@ -30,6 +30,7 @@ dependencies:
   path_provider: ^2.1.6
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -38,6 +39,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/i18n/
 
   fonts:
     - family: Fraunces

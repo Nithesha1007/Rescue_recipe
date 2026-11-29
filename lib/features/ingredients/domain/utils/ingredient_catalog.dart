@@ -97,6 +97,9 @@ class IngredientCatalog {
     return _meta[canonical]?.defaultUnit ?? 'pcs';
   }
 
+  /// Alias for getDefaultUnit.
+  static String resolveDefaultUnit(String ingredientName) => getDefaultUnit(ingredientName);
+
   /// Shelf life suggestion in days for general guidance (approximate, not safety guarantee).
   static int? getTypicalShelfLifeDays(String ingredientName) {
     final canonical = IngredientVocabulary.resolve(ingredientName);

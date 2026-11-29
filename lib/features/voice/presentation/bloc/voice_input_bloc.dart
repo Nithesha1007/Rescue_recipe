@@ -58,9 +58,11 @@ class VoiceInputBloc extends Bloc<VoiceInputEvent, VoiceInputState> {
   bool _userExplicitlyStopped = false;
   String? _selectedLocale;
   bool _isAutoAiMode = false;
+  bool _fallbackToLiveNotice = false;
 
   TranscriptAccumulator get accumulator => _accumulator;
   bool get isAutoAiMode => _isAutoAiMode;
+  bool get fallbackToLiveNotice => _fallbackToLiveNotice;
 
   void setLocale(String? localeId) {
     _selectedLocale = localeId;
@@ -247,9 +249,12 @@ class VoiceInputBloc extends Bloc<VoiceInputEvent, VoiceInputState> {
       result.fold(
         (failure) {
           DebugLogger.speech('Audio extraction failure: ${failure.message}');
-          emit(VoiceInputError(
-            message: failure.message,
-            transcript: '',
+          // If no key, no internet, or extraction failure in Auto mode, silently fall back to Live mode
+          _isAutoAiMode = false;
+          _fallbackToLiveNotice = true;
+          add(StartListening(
+            localeId: _selectedLocale,
+            isAutoMode: false,
           ));
         },
         (audioResult) {

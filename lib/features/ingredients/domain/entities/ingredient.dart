@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/material.dart';
 
 import '../../../../core/domain/expiry_priority.dart';
+import '../utils/ingredient_catalog.dart';
 
 enum IngredientStatus {
   active,
@@ -13,13 +15,14 @@ enum IngredientStatus {
 }
 
 enum StorageLocation {
-  fridge('Fridge', '❄️'),
-  freezer('Freezer', '🧊'),
-  pantry('Pantry', '🥫');
+  fridge('Fridge', '❄️', Icons.kitchen),
+  freezer('Freezer', '🧊', Icons.ac_unit),
+  pantry('Pantry', '🥫', Icons.inventory_2);
 
-  const StorageLocation(this.displayName, this.emoji);
+  const StorageLocation(this.displayName, this.emoji, this.icon);
   final String displayName;
   final String emoji;
+  final IconData icon;
 }
 
 class Ingredient extends Equatable {
@@ -53,19 +56,21 @@ class Ingredient extends Equatable {
     return name[0].toUpperCase() + name.substring(1);
   }
 
-  /// Formatted quantity label (e.g. "3 pieces", "500 g", or "Quantity not specified").
+  /// Formatted quantity label (e.g. "2 pcs", "500 g", or "Quantity not specified").
+  /// Always includes a unit when quantity is known.
   String get quantityLabel {
     if (quantity == null) {
       return 'Quantity not specified';
     }
-    // Format double to integer if no fraction
-    final String qStr = quantity! % 1 == 0
+    final formattedQty = (quantity! % 1 == 0)
         ? quantity!.toInt().toString()
         : quantity!.toStringAsFixed(1);
-    if (unit == null || unit!.trim().isEmpty) {
-      return qStr;
-    }
-    return '$qStr $unit';
+
+    final resolvedUnit = (unit != null && unit!.trim().isNotEmpty)
+        ? unit!.trim()
+        : IngredientCatalog.resolveDefaultUnit(name);
+
+    return '$formattedQty $resolvedUnit';
   }
 
   /// Calculates expiry priority given an optional [today] date.

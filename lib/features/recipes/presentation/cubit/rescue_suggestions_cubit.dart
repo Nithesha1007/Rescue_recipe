@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/config/app_config.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/domain/expiry_priority.dart';
+import '../../../../core/domain/ingredient_vocabulary.dart';
 import '../../../../core/utils/debug_logger.dart';
 import '../../../ingredients/domain/entities/ingredient.dart';
 import '../../../ingredients/domain/usecases/watch_active_ingredients.dart';
@@ -13,6 +17,7 @@ import '../../data/datasources/saved_recipe_repository.dart';
 import '../../domain/entities/diet_tag.dart';
 import '../../domain/entities/ranked_recipe.dart';
 import '../../domain/entities/recipe.dart';
+import '../../domain/entities/rescue_tier.dart';
 import '../../domain/usecases/generate_recipes.dart';
 import '../../domain/usecases/update_diet_preference.dart';
 import '../../domain/utils/rescue_bucket_analyzer.dart';
@@ -58,7 +63,7 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
   DateTime _currentDay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
 
   List<Recipe> _recipePool = [];
-  static const int _maxPoolSize = 20;
+  static const int _maxPoolSize = 25;
   static const Duration _debounceDuration = Duration(milliseconds: 1500);
   static const Duration _minNetworkInterval = Duration(seconds: 10);
 
@@ -108,11 +113,18 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
   }
 
   void _onInventoryChanged(List<Ingredient> items) {
-    final validItems = items.where((i) {
-      if (!i.status.isActive) return false;
-      final p = i.priority(today: _currentDay);
-      return p != ExpiryPriority.expired;
-    }).toList();
+    final validItems = <Ingredient>[];
+    final expiredItems = <Ingredient>[];
+
+    for (final item in items) {
+      if (!item.status.isActive) continue;
+      final p = item.priority(today: _currentDay);
+      if (p == ExpiryPriority.expired) {
+        expiredItems.add(item);
+      } else {
+        validItems.add(item);
+      }
+    }
 
     final namesSig = _computeNamesSignature(validItems);
     final fullSig = _computeFullSignature(validItems, _currentDay);
@@ -125,7 +137,10 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
     _previousNamesSignature = namesSig;
     _previousFullSignature = fullSig;
 
-    emit(state.copyWith(activeIngredients: validItems));
+    emit(state.copyWith(
+      activeIngredients: validItems,
+      expiredIngredients: expiredItems,
+    ));
 
     if (!namesChanged) {
       DebugLogger.recipes('Ingredient priorities/quantities changed. 0ms pure Dart re-rank.');
@@ -147,7 +162,7 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
   }
 
   String _computeNamesSignature(List<Ingredient> items) {
-    final names = items.map((i) => i.name.toLowerCase().trim()).toSet().toList()..sort();
+    final names = items.map((i) => IngredientVocabulary.resolve(i.name)).toSet().toList()..sort();
     return names.join(',');
   }
 
@@ -155,12 +170,13 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
     final sorted = List<Ingredient>.from(items)
       ..sort((a, b) => a.id.compareTo(b.id));
     return sorted
-        .map((i) => '${i.id}:${i.name}:${i.quantity}:${i.unit}:${i.priority(today: today).name}')
+        .map((i) => '${i.id}:${IngredientVocabulary.resolve(i.name)}:${i.quantity}:${i.unit}:${i.priority(today: today).name}')
         .join(';');
   }
 
   void _reRankCurrentPool({List<Ingredient>? items}) {
     final inventory = items ?? state.activeIngredients;
+
     final ranked = RescueFirstRanker.rank(
       recipes: _recipePool,
       inventory: inventory,
@@ -177,10 +193,34 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
 
     final hero = ranked.isNotEmpty ? ranked.first : null;
     final display = _filterRecipes(ranked);
+    final tierMap = RescueFirstRanker.categorizeTiers(display);
+
+    // DEBUG PIPELINE TRACE (kDebugMode)
+    if (kDebugMode) {
+      final config = sl.isRegistered<AppConfig>() ? sl<AppConfig>() : null;
+      final hasKey = config?.hasGeminiKey == true;
+      DebugLogger.recipes(
+        '[RescuePipelineTrace] '
+        'Inventory total: ${inventory.length + state.expiredIngredients.length} | '
+        'Non-expired: ${inventory.length} | '
+        'Expired: ${state.expiredIngredients.length} | '
+        'Pool: ${_recipePool.length} | '
+        'Ranked: ${ranked.length} | '
+        'Display: ${display.length} | '
+        'Tiers: [CookNow: ${tierMap[RescueTierType.cookNow]?.length ?? 0}, '
+        'AlmostThere: ${tierMap[RescueTierType.almostThere]?.length ?? 0}, '
+        'UsesItems: ${tierMap[RescueTierType.usesYourItems]?.length ?? 0}, '
+        'IdeasLater: ${tierMap[RescueTierType.ideasForLater]?.length ?? 0}] | '
+        'Filters: [Time: ${state.activeTimeFilter}, Focus: ${state.activeFocusFilter}, Excl: ${state.activeExcludeFilter}, Diet: ${state.dietPreference.displayName}] | '
+        'AI key: $hasKey | '
+        'OfflineReason: ${state.offlineReason ?? "none"}',
+      );
+    }
 
     emit(state.copyWith(
       allRankedPool: ranked,
       displayRecipes: display,
+      tierSections: tierMap,
       buckets: buckets,
       heroRecipe: () => hero,
       lastUpdated: DateTime.now(),
@@ -188,6 +228,16 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
   }
 
   Future<void> _performGeminiTopUp(List<Ingredient> items, {bool force = false}) async {
+    final config = sl.isRegistered<AppConfig>() ? sl<AppConfig>() : null;
+    if (config == null || !config.hasGeminiKey) {
+      emit(state.copyWith(
+        isUpdatingSuggestions: false,
+        source: RecipeSource.offline,
+        offlineReason: () => 'No API key configured',
+      ));
+      return;
+    }
+
     if (_isRequestInFlight) {
       DebugLogger.recipes('Gemini top-up skipped: request already in flight.');
       return;
@@ -195,7 +245,11 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
 
     final now = DateTime.now();
     if (_rateLimitedUntil != null && now.isBefore(_rateLimitedUntil!)) {
-      DebugLogger.recipes('Gemini top-up paused due to rate-limit holdoff.');
+      final remaining = _rateLimitedUntil!.difference(now).inSeconds;
+      DebugLogger.recipes('Gemini top-up paused due to rate-limit holdoff ($remaining s).');
+      emit(state.copyWith(
+        offlineReason: () => 'AI busy, retry in $remaining s',
+      ));
       return;
     }
 
@@ -228,10 +282,20 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
       result.fold(
         (failure) {
           DebugLogger.recipes('Gemini top-up failed: ${failure.message}');
+          String reason = 'Offline mode';
           if (failure.message.contains('429') || failure.message.toLowerCase().contains('quota')) {
-            _rateLimitedUntil = DateTime.now().add(const Duration(seconds: 45));
+            _rateLimitedUntil = DateTime.now().add(const Duration(seconds: 30));
+            reason = 'AI busy, retry in 30 s';
+          } else if (failure.message.toLowerCase().contains('connection') || failure.message.toLowerCase().contains('socket')) {
+            reason = 'No internet connection';
+          } else if (failure.message.toLowerCase().contains('key') || failure.message.toLowerCase().contains('unauthorized')) {
+            reason = 'Invalid or missing API key';
           }
-          emit(state.copyWith(isUpdatingSuggestions: false, source: RecipeSource.offline));
+          emit(state.copyWith(
+            isUpdatingSuggestions: false,
+            source: RecipeSource.offline,
+            offlineReason: () => reason,
+          ));
         },
         (res) {
           final newRecipes = res.rankedRecipes.map((r) => r.recipe).toList();
@@ -240,7 +304,11 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
       );
     } catch (e) {
       DebugLogger.recipes('Gemini top-up uncaught exception: $e');
-      emit(state.copyWith(isUpdatingSuggestions: false));
+      emit(state.copyWith(
+        isUpdatingSuggestions: false,
+        source: RecipeSource.offline,
+        offlineReason: () => 'Unexpected error: $e',
+      ));
     } finally {
       _isRequestInFlight = false;
     }
@@ -248,6 +316,20 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
 
   void _integrateNewRecipes(List<Recipe> newRecipes, RecipeSource source) {
     if (newRecipes.isEmpty) {
+      emit(state.copyWith(isUpdatingSuggestions: false, source: source, offlineReason: () => null));
+      return;
+    }
+
+    // Strict validation: must have >= 3 ingredients and >= 3 steps
+    final validRecipes = newRecipes.where((r) {
+      final hasIng = r.ingredients.length >= 3;
+      final hasSteps = r.steps.length >= 3;
+      final hasTitle = r.title.trim().isNotEmpty;
+      return hasIng && hasSteps && hasTitle;
+    }).toList();
+
+    if (validRecipes.isEmpty) {
+      DebugLogger.recipes('Gemini returned recipes that failed strict validation (<3 ing or <3 steps).');
       emit(state.copyWith(isUpdatingSuggestions: false, source: source));
       return;
     }
@@ -255,7 +337,7 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
     final existingTitles = _recipePool.map((r) => _normalizeTitle(r.title)).toSet();
     final addedList = <Recipe>[];
 
-    for (final r in newRecipes) {
+    for (final r in validRecipes) {
       final norm = _normalizeTitle(r.title);
       if (!existingTitles.contains(norm)) {
         addedList.add(r);
@@ -285,6 +367,7 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
 
       final hero = ranked.isNotEmpty ? ranked.first : null;
       final display = _filterRecipes(ranked);
+      final tierMap = RescueFirstRanker.categorizeTiers(display);
 
       final newlyAddedId = addedList.first.id;
       _highlightTimer?.cancel();
@@ -295,15 +378,17 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
       emit(state.copyWith(
         allRankedPool: ranked,
         displayRecipes: display,
+        tierSections: tierMap,
         buckets: buckets,
         heroRecipe: () => hero,
         isUpdatingSuggestions: false,
         source: source,
+        offlineReason: () => null,
         highlightedRecipeId: () => newlyAddedId,
         lastUpdated: DateTime.now(),
       ));
     } else {
-      emit(state.copyWith(isUpdatingSuggestions: false, source: source));
+      emit(state.copyWith(isUpdatingSuggestions: false, source: source, offlineReason: () => null));
     }
   }
 
@@ -318,17 +403,26 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
     }
 
     if (state.activeExcludeFilter != null && state.activeExcludeFilter!.isNotEmpty) {
-      final excl = state.activeExcludeFilter!.toLowerCase();
+      final excl = IngredientVocabulary.resolve(state.activeExcludeFilter!.toLowerCase());
       filtered = filtered.where((r) {
-        return !r.recipe.ingredients.any((i) => i.name.toLowerCase().contains(excl));
+        return !r.recipe.ingredients.any((i) {
+          final resolvedName = IngredientVocabulary.resolve(i.name.toLowerCase());
+          return resolvedName.contains(excl) || i.name.toLowerCase().contains(excl);
+        });
       }).toList();
     }
 
     if (state.activeFocusFilter != null && state.activeFocusFilter!.isNotEmpty) {
-      final focus = state.activeFocusFilter!.toLowerCase();
+      final focus = IngredientVocabulary.resolve(state.activeFocusFilter!.toLowerCase());
       filtered.sort((a, b) {
-        final aHas = a.recipe.ingredients.any((i) => i.name.toLowerCase().contains(focus));
-        final bHas = b.recipe.ingredients.any((i) => i.name.toLowerCase().contains(focus));
+        final aHas = a.recipe.ingredients.any((i) {
+          final res = IngredientVocabulary.resolve(i.name.toLowerCase());
+          return res.contains(focus) || i.name.toLowerCase().contains(focus);
+        });
+        final bHas = b.recipe.ingredients.any((i) {
+          final res = IngredientVocabulary.resolve(i.name.toLowerCase());
+          return res.contains(focus) || i.name.toLowerCase().contains(focus);
+        });
         if (aHas && !bHas) return -1;
         if (!aHas && bHas) return 1;
         return b.totalScore.compareTo(a.totalScore);
@@ -438,9 +532,11 @@ class RescueSuggestionsCubit extends Cubit<RescueSuggestionsState>
         cuisinePreference: state.cuisinePreference,
         today: _currentDay,
       );
+      final display = _filterRecipes(ranked);
       emit(state.copyWith(
         selectedSegment: 1,
-        displayRecipes: _filterRecipes(ranked),
+        displayRecipes: display,
+        tierSections: RescueFirstRanker.categorizeTiers(display),
       ));
     } catch (e) {
       DebugLogger.recipes('Failed to load saved recipes: $e');

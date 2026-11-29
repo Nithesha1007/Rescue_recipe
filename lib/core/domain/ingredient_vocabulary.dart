@@ -437,6 +437,25 @@ abstract final class IngredientVocabulary {
     'nut': 'nut',
     'nuts': 'nut',
     'yoghurt': 'yoghurt',
+
+    // Common misspellings and transliterations
+    'brocoli': 'broccoli',
+    'brocolli': 'broccoli',
+    'brocolly': 'broccoli',
+    'corriander': 'coriander',
+    'coriender': 'coriander',
+    'coriander powder': 'coriander powder',
+    'dhaniya powder': 'coriander powder',
+    'dhania powder': 'coriander powder',
+    'capsicm': 'bell pepper',
+    'capcicum': 'bell pepper',
+    'paneer cheese': 'paneer',
+    'panir': 'paneer',
+    'toor dhal': 'toor dal',
+    'moong dhal': 'moong dal',
+    'urad dhal': 'urad dal',
+    'chana dhal': 'chana dal',
+    'pappu': 'toor dal',
   };
 
   /// Sorted list of aliases by descending character length to enable greedy longest-match scanning.

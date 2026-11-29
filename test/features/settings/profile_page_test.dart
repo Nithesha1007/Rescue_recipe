@@ -66,6 +66,11 @@ class _FakeGeminiRemoteDataSource implements GeminiRemoteDataSource {
         ingredients: [],
       );
   @override
+  Future<List<ExtractedIngredient>> extractFromImage({
+    required List<int> imageBytes,
+    required String mimeType,
+  }) async => [];
+  @override
   Future<AiStatus> testConnection() async => const AiStatus(state: AiConnectionState.ok);
 }
 
@@ -170,12 +175,13 @@ void main() {
     await tester.pumpWidget(buildTestWidget());
     await tester.pumpAndSettle();
 
-    expect(find.text('Food Preferences & Allergens'), findsOneWidget);
-    expect(find.text('Speech & Voice Assistant'), findsOneWidget);
-    expect(find.text('Expiry Alerts & Reminders'), findsOneWidget);
-    expect(find.text('Appearance & Accessibility'), findsOneWidget);
-    expect(find.text('Data & Privacy'), findsOneWidget);
-    expect(find.text('Clear All My Data'), findsOneWidget);
+    expect(find.text('Food Preferences'), findsOneWidget);
+    expect(find.text('Household'), findsOneWidget);
+    expect(find.text('Voice and Language'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('AI and Connection'), findsOneWidget);
+    expect(find.text('Data and Privacy'), findsOneWidget);
   });
 
   testWidgets('renders cleanly at 320dp width without overflow', (tester) async {

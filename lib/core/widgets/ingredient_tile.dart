@@ -25,7 +25,7 @@ class IngredientTile extends StatelessWidget {
   final ExpiryPriority priority;
   final int? daysLeft;
   final String? photoUrl;
-  final String? storageIcon;
+  final IconData? storageIcon;
   final VoidCallback? onAddExpiry;
   final VoidCallback? onTap;
   final Widget? trailing;
@@ -81,7 +81,11 @@ class IngredientTile extends StatelessWidget {
                                 ),
                                 if (storageIcon != null) ...[
                                   const SizedBox(width: AppSpacing.xs),
-                                  Text(storageIcon!, style: AppTypography.smallEmoji),
+                                  Icon(
+                                    storageIcon,
+                                    size: 16,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ],
                               ],
                             ),

@@ -90,6 +90,7 @@ Future<void> main() async {
   await Hive.openBox<UsageLogModel>('usage_log');
   await Hive.openBox<String>('saved_recipes');
   await Hive.openBox<String>('recipe_cache');
+  await Hive.openBox<dynamic>('shopping_list_box');
   await configureDependencies();
   runApp(const RescueRecipeApp());
 }

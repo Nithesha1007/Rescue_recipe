@@ -15,6 +15,8 @@ import '../../../../core/widgets/responsive_builder.dart';
 import '../../../../core/widgets/step_indicator.dart';
 import '../../../recipes/domain/entities/recipe.dart';
 import '../../../recipes/domain/services/step_ingredient_linker.dart';
+import '../../../settings/domain/entities/user_preferences.dart';
+import '../../domain/entities/spoken_strings.dart';
 import '../../domain/services/voice_session_controller.dart';
 import '../bloc/cooking_bloc.dart';
 import '../bloc/cooking_event.dart';
@@ -508,7 +510,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
           const SizedBox(height: AppSpacing.xs),
           _buildMicButton(context, state),
           const SizedBox(height: AppSpacing.sm),
-          _buildVoiceHintChips(context),
+          _buildVoiceHintChips(context, state.guideLanguage),
           const SizedBox(height: AppSpacing.sm),
           _buildControlButtons(context, state, session),
         ],
@@ -516,8 +518,13 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
     );
   }
 
-  Widget _buildVoiceHintChips(BuildContext context) {
-    final hints = ['"Next"', '"Back"', '"Repeat"', '"Pause"', '"Tip"', '"Timer"'];
+  Widget _buildVoiceHintChips(BuildContext context, GuideLanguage lang) {
+    final hints = switch (lang) {
+      GuideLanguage.tamil => ['"அடுத்தது"', '"முந்தைய"', '"மீண்டும்"', '"நிறுத்து"', '"டைமர்"'],
+      GuideLanguage.hindi => ['"अगला"', '"पिछला"', '"दोहराओ"', '"रुको"', '"टाइमर"'],
+      GuideLanguage.tanglish => ['"Next"', '"Back"', '"Repeat"', '"Pause"', '"Timer"'],
+      GuideLanguage.english => ['"Next"', '"Back"', '"Repeat"', '"Pause"', '"Tip"', '"Timer"'],
+    };
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -585,6 +592,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
     dynamic session,
   ) {
     final bloc = context.read<CookingBloc>();
+    final lang = state.guideLanguage;
 
     return Row(
       children: [
@@ -592,7 +600,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
           child: _buildActionButton(
             context,
             icon: Icons.arrow_back_rounded,
-            label: 'Back',
+            label: SpokenStrings.btnPrevious(lang),
             enabled: !session.isFirstStep,
             onPressed: () => bloc.add(const StepPreviousTriggered()),
           ),
@@ -602,7 +610,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
           child: _buildActionButton(
             context,
             icon: state.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-            label: state.isPaused ? 'Resume' : 'Pause',
+            label: state.isPaused ? (lang == GuideLanguage.tamil ? 'தொடரு' : lang == GuideLanguage.hindi ? 'शुरू' : 'Resume') : (lang == GuideLanguage.tamil ? 'நில்' : lang == GuideLanguage.hindi ? 'विराम' : 'Pause'),
             enabled: true,
             onPressed: () {
               if (state.isPaused) {
@@ -618,7 +626,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
           child: _buildActionButton(
             context,
             icon: session.isLastStep ? Icons.check_circle_rounded : Icons.arrow_forward_rounded,
-            label: session.isLastStep ? 'Finish' : 'Next',
+            label: session.isLastStep ? SpokenStrings.btnFinish(lang) : SpokenStrings.btnNext(lang),
             enabled: true,
             isPrimary: true,
             onPressed: () {
