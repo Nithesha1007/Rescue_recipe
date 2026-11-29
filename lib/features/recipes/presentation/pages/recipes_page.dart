@@ -207,10 +207,8 @@ class _RecipesPageState extends State<RecipesPage> {
                         constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
                         child: Text(
                           '$activeFilterCount',
-                          style: context.text.labelSmall?.copyWith(
+                          style: AppTypography.badgeTiny.copyWith(
                             color: AppColors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
                             height: 1,
                           ),
                           textAlign: TextAlign.center,

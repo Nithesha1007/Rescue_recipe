@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:rescue_recipe/core/config/app_config.dart';
+import 'package:rescue_recipe/core/di/injection.dart';
 import 'package:rescue_recipe/core/error/failures.dart';
 import 'package:rescue_recipe/features/ingredients/domain/entities/ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/watch_active_ingredients.dart';
@@ -122,6 +124,9 @@ void main() {
   );
 
   setUp(() {
+    if (!sl.isRegistered<AppConfig>()) {
+      sl.registerSingleton<AppConfig>(const AppConfig(geminiApiKey: 'test_key', geminiModel: 'gemini-1.5-flash'));
+    }
     ingredientsController = StreamController<List<Ingredient>>.broadcast();
     fakeWatch = FakeWatchActiveIngredients(ingredientsController);
     fakeGenerate = FakeGenerateRecipes()..returnedRecipes = [sampleRanked];
@@ -131,6 +136,7 @@ void main() {
 
   tearDown(() {
     ingredientsController.close();
+    sl.reset();
   });
 
   RescueSuggestionsCubit createCubit() {

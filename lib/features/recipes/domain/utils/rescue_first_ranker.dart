@@ -74,6 +74,7 @@ class RescueFirstRanker {
     required DietTag dietPreference,
     CuisineTag cuisinePreference = CuisineTag.any,
     DateTime? today,
+    bool allowIdeasForLater = true,
   }) {
     final now = today ?? DateTime.now();
     final todayDate = DateTime(now.year, now.month, now.day);
@@ -147,6 +148,15 @@ class RescueFirstRanker {
       final double availabilityScore = requiredCount == 0
           ? 1.0
           : (availableRequiredCount / requiredCount).clamp(0.0, 1.0);
+
+      // Rule: When strictDrop is requested (or non-empty active inventory),
+      // recipes with 0 active ingredients or availability < 0.4 are only retained if allowIdeasForLater is true
+      if (usedActiveIngredients.isEmpty && !allowIdeasForLater) {
+        continue;
+      }
+      if (availabilityScore < 0.4 && !allowIdeasForLater) {
+        continue;
+      }
 
       // 2. Coverage calculation
       final int usedExpiringWeight = usedExpiringIngredients.fold<int>(

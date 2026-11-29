@@ -122,5 +122,50 @@ void main() {
         reason: 'Forbidden fontSize: outside app_theme.dart:\n${violations.join('\n')}',
       );
     });
+
+    test('Zero Colors.black in lib/', () {
+      final violations = <String>[];
+      final regex = RegExp(r'Colors\.black\b');
+
+      for (final file in dartFiles) {
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (regex.hasMatch(line) && !line.trim().startsWith('//')) {
+            violations.add('${file.path}:${i + 1} -> ${line.trim()}');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason: 'Forbidden Colors.black found in lib/:\n${violations.join('\n')}',
+      );
+    });
+
+    test('Zero raw Border.all with raw outline or onSurface in lib/features and lib/core/widgets', () {
+      final targetDirs = ['lib/features', 'lib/core/widgets'];
+      final violations = <String>[];
+      final regex = RegExp(r'Border\.all\s*\(\s*color\s*:\s*(?:theme\.colorScheme\.(outline|onSurface))\s*\)');
+
+      for (final file in dartFiles) {
+        final normalizedPath = file.path.replaceAll('\\', '/');
+        if (!targetDirs.any((d) => normalizedPath.contains(d))) continue;
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (regex.hasMatch(line) && !line.trim().startsWith('//')) {
+            violations.add('${file.path}:${i + 1} -> ${line.trim()}');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason: 'Forbidden raw outline/onSurface Border.all found without token:\n${violations.join('\n')}',
+      );
+    });
   });
 }

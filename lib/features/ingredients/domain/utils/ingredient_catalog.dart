@@ -154,21 +154,23 @@ class IngredientCatalog {
     final clean = query.trim().toLowerCase();
     if (clean.length < 3) return null;
 
+    // If exact canonical match, no suggestion needed
+    if (_meta.containsKey(clean)) return null;
+
+    // If query resolves to a canonical ingredient that differs from typed text (e.g. "brocoli" -> "broccoli")
+    final resolved = IngredientVocabulary.resolve(clean);
+    if (resolved != clean && _meta.containsKey(resolved)) {
+      return resolved;
+    }
+
     String? bestCandidate;
     int minDistance = 999;
 
-    // Check all canonicals and aliases
-    final allKeys = {
-      ..._meta.keys,
-      ...IngredientVocabulary.aliasToCanonical.keys,
-    };
-
-    for (final candidate in allKeys) {
-      if (candidate == clean) return null; // Exact match, no suggestion needed
+    for (final candidate in _meta.keys) {
       final dist = editDistance(clean, candidate);
       if (dist <= 2 && dist < minDistance && dist < clean.length ~/ 2 + 1) {
         minDistance = dist;
-        bestCandidate = IngredientVocabulary.resolve(candidate);
+        bestCandidate = candidate;
       }
     }
 

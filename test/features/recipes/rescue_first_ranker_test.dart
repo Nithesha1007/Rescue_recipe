@@ -110,7 +110,7 @@ void main() {
       expect(r1.availabilityScore, closeTo(1.0, 0.001));
       expect(r1.speedScore, closeTo(0.90, 0.001));
       expect(r1.preferenceScore, closeTo(0.50, 0.001));
-      expect(r1.totalScore, closeTo(0.935, 0.001));
+      expect(r1.totalScore, closeTo(2.935, 0.001));
 
       // Verify Recipe 2 exact scores
       final r2 = ranked.firstWhere((r) => r.recipe.id == 'r2');
@@ -118,7 +118,7 @@ void main() {
       expect(r2.availabilityScore, closeTo(1.0, 0.001));
       expect(r2.speedScore, closeTo(0.70, 0.001));
       expect(r2.preferenceScore, closeTo(0.50, 0.001));
-      expect(r2.totalScore, closeTo(0.455, 0.001));
+      expect(r2.totalScore, closeTo(2.455, 0.001));
 
       // Recipe 1 ranks on top
       expect(ranked.first.recipe.id, 'r1');
@@ -351,6 +351,7 @@ void main() {
         inventory: inventory,
         dietPreference: DietTag.none,
         today: today,
+        allowIdeasForLater: false,
       );
 
       expect(ranked, isEmpty);

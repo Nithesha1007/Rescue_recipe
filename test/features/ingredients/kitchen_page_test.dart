@@ -100,6 +100,12 @@ void main() {
     expect(find.text('Tomato'), findsOneWidget);
     expect(find.text('3 pieces'), findsOneWidget);
     expect(find.text('Spinach leaves from the garden'), findsOneWidget);
+    // Verify info (i) button opens disclaimer sheet
+    final infoBtn = find.byIcon(Icons.info_outline_rounded);
+    expect(infoBtn, findsOneWidget);
+    await tester.tap(infoBtn);
+    await tester.pumpAndSettle();
+
     expect(find.text(AppStrings.expiryDisclaimer), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

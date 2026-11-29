@@ -63,6 +63,17 @@ abstract final class AppColors {
   static const Color dishArtGreen2 = Color(0xFF4CAF50);
   static const Color dishArtWarm1 = Color(0xFFD84315);
   static const Color dishArtWarm2 = Color(0xFFFF8A3D);
+
+  // Quick Action Gradients (No blue or purple)
+  // Add: Orange family
+  static const Color actionAddStart = Color(0xFFFF8A3D);
+  static const Color actionAddEnd = Color(0xFFD84315);
+  // Scan: Forest green family
+  static const Color actionScanStart = Color(0xFF14573F);
+  static const Color actionScanEnd = Color(0xFF0B3D2E);
+  // Generate: Amber/Gold family
+  static const Color actionGenerateStart = Color(0xFFFFC107);
+  static const Color actionGenerateEnd = Color(0xFFF57C00);
 }
 
 // -------------------------------------------------------------- Scales
@@ -238,6 +249,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.orbShade,
     required this.orbAccent,
     required this.orbGlow,
+    required this.hairline,
   });
 
   final Color glassFill;
@@ -258,6 +270,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color orbShade;
   final Color orbAccent;
   final Color orbGlow;
+  final Color hairline;
 
   static const AppTokens light = AppTokens(
     glassFill: Color(0xD9FFFFFF),
@@ -278,6 +291,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     orbShade: Color(0xFFD66A23),
     orbAccent: AppColors.forest,
     orbGlow: AppColors.orange,
+    hairline: Color(0x1F1B1B1B), // ~12% onSurface
   );
 
   static const AppTokens dark = AppTokens(
@@ -299,6 +313,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     orbShade: Color(0xFFD66A23),
     orbAccent: AppColors.lime,
     orbGlow: AppColors.orange,
+    hairline: Color(0x24FFF8EC), // ~14% onSurface
   );
 
   Color priorityColor(ExpiryPriority priority) => switch (priority) {
@@ -339,6 +354,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? orbShade,
     Color? orbAccent,
     Color? orbGlow,
+    Color? hairline,
   }) {
     return AppTokens(
       glassFill: glassFill ?? this.glassFill,
@@ -359,6 +375,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       orbShade: orbShade ?? this.orbShade,
       orbAccent: orbAccent ?? this.orbAccent,
       orbGlow: orbGlow ?? this.orbGlow,
+      hairline: hairline ?? this.hairline,
     );
   }
 
@@ -385,6 +402,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       orbShade: l(orbShade, other.orbShade),
       orbAccent: l(orbAccent, other.orbAccent),
       orbGlow: l(orbGlow, other.orbGlow),
+      hairline: l(hairline, other.hairline),
     );
   }
 }
@@ -493,7 +511,7 @@ abstract final class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: scheme.outlineVariant,
+        color: tokens.hairline,
         thickness: AppSizes.divider,
         space: AppSizes.divider,
       ),
@@ -513,7 +531,7 @@ abstract final class AppTheme {
           minimumSize: minButton,
           padding: buttonPadding,
           shape: const StadiumBorder(),
-          side: BorderSide(color: scheme.outline),
+          side: BorderSide(color: tokens.hairline),
           textStyle: text.labelLarge,
         ),
       ),
@@ -526,6 +544,25 @@ abstract final class AppTheme {
           textStyle: text.labelLarge,
         ),
       ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: tokens.hairline),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          side: WidgetStatePropertyAll(BorderSide(color: tokens.hairline)),
+          elevation: const WidgetStatePropertyAll(0),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        side: BorderSide(color: tokens.hairline),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerHigh,
@@ -535,7 +572,11 @@ abstract final class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: tokens.hairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: tokens.hairline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),

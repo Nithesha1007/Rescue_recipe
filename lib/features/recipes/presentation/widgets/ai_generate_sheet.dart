@@ -67,7 +67,8 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
     });
   }
 
-  void _generateRecipes(BuildContext context) {
+  void _generateRecipes() {
+    final nav = Navigator.of(context);
     setState(() => _isGenerating = true);
     final cubit = context.read<RescueSuggestionsCubit>();
     final pool = cubit.state.allRankedPool;
@@ -92,18 +93,17 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
     Future.delayed(const Duration(milliseconds: 500), () {
       if (!mounted) return;
       setState(() => _isGenerating = false);
-      final nav = Navigator.of(context);
       nav.pop(); // Close sheet
 
       nav.push(
         MaterialPageRoute(
-          builder: (_) => GeneratedRecipesPage(
+          builder: (routeCtx) => GeneratedRecipesPage(
             recipes: matches.take(6).toList(),
             selectedIngredients: _selectedIngredientNames.toList(),
             mealType: _selectedMealType,
             maxMinutes: _maxTimeMinutes,
             onChangeFilters: () {
-              AiGenerateSheet.show(context);
+              AiGenerateSheet.show(routeCtx);
             },
           ),
         ),
@@ -276,7 +276,7 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                       label: _isGenerating ? 'Generating Recipes...' : 'Generate Recipes',
                       icon: Icons.soup_kitchen_rounded,
                       variant: AppButtonVariant.filled,
-                      onPressed: _isGenerating ? null : () => _generateRecipes(context),
+                      onPressed: _isGenerating ? null : _generateRecipes,
                     ),
                   ],
                 ),

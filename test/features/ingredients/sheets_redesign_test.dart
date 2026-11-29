@@ -1,0 +1,325 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rescue_recipe/core/theme/app_theme.dart';
+import 'package:rescue_recipe/features/ingredients/domain/entities/ingredient.dart';
+import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredient.dart';
+import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredients.dart';
+import 'package:rescue_recipe/features/ingredients/domain/usecases/delete_ingredient.dart';
+import 'package:rescue_recipe/features/ingredients/domain/usecases/get_active_ingredients.dart';
+import 'package:rescue_recipe/features/ingredients/domain/usecases/mark_ingredient_discarded.dart';
+import 'package:rescue_recipe/features/ingredients/domain/usecases/mark_ingredient_used.dart';
+import 'package:rescue_recipe/features/ingredients/domain/usecases/update_ingredient.dart';
+import 'package:rescue_recipe/features/ingredients/presentation/cubit/inventory_cubit.dart';
+import 'package:rescue_recipe/features/ingredients/presentation/widgets/add_ingredient_sheet.dart';
+import 'package:rescue_recipe/features/ingredients/presentation/widgets/ingredient_details_sheet.dart';
+
+import 'inventory_cubit_test.dart';
+
+void main() {
+  late FakeIngredientRepository fakeRepo;
+  late InventoryCubit inventoryCubit;
+
+  setUp(() {
+    fakeRepo = FakeIngredientRepository();
+    inventoryCubit = InventoryCubit(
+      getActiveIngredients: GetActiveIngredients(fakeRepo),
+      addIngredient: AddIngredient(fakeRepo),
+      addIngredients: AddIngredients(fakeRepo),
+      updateIngredient: UpdateIngredient(fakeRepo),
+      deleteIngredient: DeleteIngredient(fakeRepo),
+      markIngredientUsed: MarkIngredientUsed(fakeRepo),
+      markIngredientDiscarded: MarkIngredientDiscarded(fakeRepo),
+    );
+  });
+
+  tearDown(() {
+    inventoryCubit.close();
+  });
+
+  Widget buildTestHost(Widget child, {ThemeData? theme}) {
+    return BlocProvider<InventoryCubit>.value(
+      value: inventoryCubit,
+      child: MaterialApp(
+        theme: theme ?? AppTheme.light(),
+        home: Scaffold(body: Stack(children: [child])),
+      ),
+    );
+  }
+
+  group('AddIngredientSheet Redesign Tests', () {
+    testWidgets('Renders AddIngredientSheet without overflow at 320dp width & 2.0 text scale',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpWidget(
+        buildTestHost(
+          AddIngredientSheet(onAdd: (_, __) async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add Ingredient'), findsOneWidget);
+      expect(find.text('Browse Categories'), findsOneWidget);
+      expect(find.text('Quantity'), findsOneWidget);
+      final scrollCtrl = tester.widget<ListView>(find.byKey(const Key('add_ingredient_form_scroll'))).controller!;
+      scrollCtrl.jumpTo(scrollCtrl.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('Storage Location'), findsOneWidget);
+      expect(find.text('Add and close'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Live preview card updates canonical name, smart unit, and shelf life advice',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        buildTestHost(
+          AddIngredientSheet(onAdd: (_, __) async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Enter 'tomato'
+      final nameField = find.byType(TextField);
+      await tester.enterText(nameField, 'tomato');
+      await tester.pumpAndSettle();
+
+      // Canonical name in preview card
+      expect(find.text('Tomato'), findsOneWidget);
+
+      // Shelf life advisory is present and marked approximate
+      final scrollCtrl = tester.widget<ListView>(find.byKey(const Key('add_ingredient_form_scroll'))).controller!;
+      scrollCtrl.jumpTo(scrollCtrl.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Typical shelf life'), findsOneWidget);
+
+      // Tap shelf life advisory to apply
+      await tester.tap(find.textContaining('Typical shelf life'));
+      await tester.pumpAndSettle();
+
+      // Now date should be set
+      final now = DateTime.now().add(const Duration(days: 5));
+      expect(find.text('${now.day}/${now.month}'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
+    });
+
+    testWidgets('Suggests "Did you mean Broccoli?" for near misses', (tester) async {
+      await tester.pumpWidget(
+        buildTestHost(
+          AddIngredientSheet(onAdd: (_, __) async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final nameField = find.byType(TextField);
+      await tester.enterText(nameField, 'brocoli');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Did you mean broccoli?'), findsOneWidget);
+
+      await tester.tap(find.text('Did you mean broccoli?'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Broccoli'), findsOneWidget);
+    });
+
+    testWidgets('Storage location tiles can be toggled', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        buildTestHost(
+          AddIngredientSheet(onAdd: (_, __) async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scrollCtrl = tester.widget<ListView>(find.byKey(const Key('add_ingredient_form_scroll'))).controller!;
+      scrollCtrl.jumpTo(scrollCtrl.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      // Tap Fridge
+      await tester.tap(find.text('Fridge'));
+      await tester.pumpAndSettle();
+
+      // Tap Freezer
+      await tester.tap(find.text('Freezer'));
+      await tester.pumpAndSettle();
+
+      // Tap Pantry
+      await tester.tap(find.text('Pantry'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('IngredientDetailsSheet Redesign Tests', () {
+    testWidgets('Expired ingredient displays warning banner and Discard action first',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final expired = Ingredient(
+        id: 'ing_exp',
+        name: 'milk',
+        quantity: 1,
+        unit: 'l',
+        expiryDate: DateTime.now().subtract(const Duration(days: 2)),
+        addedAt: DateTime.now().subtract(const Duration(days: 5)),
+        storage: StorageLocation.fridge,
+      );
+
+      await tester.pumpWidget(
+        buildTestHost(
+          IngredientDetailsSheet(
+            ingredient: expired,
+            onFindRecipes: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Expired 2d ago'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('Past its date. Check before use or discard.'), 100);
+      expect(find.text('Past its date. Check before use or discard.'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Mark Discarded'), 100);
+      expect(find.text('Mark Discarded'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Critical ingredient displays "Use today" context banner', (tester) async {
+      final critical = Ingredient(
+        id: 'ing_crit',
+        name: 'spinach',
+        quantity: 200,
+        unit: 'g',
+        expiryDate: DateTime.now(),
+        addedAt: DateTime.now().subtract(const Duration(days: 2)),
+        storage: StorageLocation.fridge,
+      );
+
+      await tester.pumpWidget(
+        buildTestHost(
+          IngredientDetailsSheet(
+            ingredient: critical,
+            onFindRecipes: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Use today'), findsOneWidget);
+      expect(find.text('Expires today'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Ingredient without expiry displays "No expiry date set" banner with Add expiry button',
+        (tester) async {
+      final noDate = Ingredient(
+        id: 'ing_nodate',
+        name: 'rice',
+        quantity: 1,
+        unit: 'kg',
+        expiryDate: null,
+        addedAt: DateTime.now(),
+        storage: StorageLocation.pantry,
+      );
+
+      await tester.pumpWidget(
+        buildTestHost(
+          IngredientDetailsSheet(
+            ingredient: noDate,
+            onFindRecipes: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No expiry date set. Add expiry to track freshness.'), findsOneWidget);
+      expect(find.text('Add expiry'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Quick Stock Use stepper deducts partial quantity', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final item = Ingredient(
+        id: 'ing_qty',
+        name: 'tomato',
+        quantity: 4,
+        unit: 'pcs',
+        expiryDate: DateTime.now().add(const Duration(days: 3)),
+        addedAt: DateTime.now(),
+        storage: StorageLocation.pantry,
+      );
+      await fakeRepo.addIngredient(item);
+
+      await tester.pumpWidget(
+        buildTestHost(
+          IngredientDetailsSheet(
+            ingredient: item,
+            onFindRecipes: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byKey(const Key('ingredient_details_scroll')), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.text('Quick Stock Use'), findsOneWidget);
+      expect(find.text('Use 1 of 4'), findsOneWidget);
+
+      // Increase used amount to 2
+      await tester.tap(find.byIcon(Icons.add_circle_outline));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Use 1.5 of 4'), findsOneWidget);
+
+      // Tap Update
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Use 1 of 2.5'), findsOneWidget);
+    });
+
+    testWidgets('Renders properly in dark mode without throwing exceptions', (tester) async {
+      final item = Ingredient(
+        id: 'ing_dark',
+        name: 'apple',
+        quantity: 2,
+        unit: 'pcs',
+        expiryDate: DateTime.now().add(const Duration(days: 7)),
+        addedAt: DateTime.now(),
+        storage: StorageLocation.fridge,
+      );
+
+      await tester.pumpWidget(
+        buildTestHost(
+          IngredientDetailsSheet(
+            ingredient: item,
+            onFindRecipes: () {},
+          ),
+          theme: AppTheme.dark(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apple'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
