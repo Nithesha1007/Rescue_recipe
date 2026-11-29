@@ -14,6 +14,7 @@ class SpeechRepositoryImpl implements SpeechRepository {
   StreamController<SpeechRecognitionUpdate>? _controller;
   bool _initialized = false;
   String? _preferredLocale;
+  List<String> _availableLocales = const [];
 
   @override
   bool get isListening => _speech.isListening;
@@ -24,7 +25,8 @@ class SpeechRepositoryImpl implements SpeechRepository {
     try {
       _initialized = await _speech.initialize(
         onError: (error) {
-          DebugLogger.speech('Engine error: ${error.errorMsg} (permanent: ${error.permanent})');
+          DebugLogger.speech(
+              'Engine error: ${error.errorMsg} (permanent: ${error.permanent})');
         },
         onStatus: (status) {
           DebugLogger.speech('Engine status: $status');
@@ -34,6 +36,15 @@ class SpeechRepositoryImpl implements SpeechRepository {
         },
       );
       DebugLogger.speech('Speech initialized: $_initialized');
+      if (_initialized) {
+        final locales = await _speech.locales();
+        _availableLocales = locales.map((l) => l.localeId).toList();
+        final hasTa = _availableLocales.any((l) => l.startsWith('ta'));
+        final hasHi = _availableLocales.any((l) => l.startsWith('hi'));
+        final hasEn = _availableLocales.any((l) => l.startsWith('en'));
+        DebugLogger.speech(
+            'Speech locales checked: en=$hasEn, ta=$hasTa, hi=$hasHi (total: ${_availableLocales.length})');
+      }
       return _initialized;
     } catch (e, st) {
       DebugLogger.error('SPEECH', 'Initialization exception: $e', e, st);
@@ -57,18 +68,40 @@ class SpeechRepositoryImpl implements SpeechRepository {
   Future<List<String>> getAvailableLocales() async {
     try {
       if (!_initialized) await initialize();
+      if (_availableLocales.isNotEmpty) {
+        return _availableLocales;
+      }
       final locales = await _speech.locales();
-      final ids = locales.map((l) => l.localeId).toList();
-      DebugLogger.speech('Available locales count: ${ids.length}');
-      return ids;
+      _availableLocales = locales.map((l) => l.localeId).toList();
+      DebugLogger.speech('Available locales count: ${_availableLocales.length}');
+      return _availableLocales;
     } catch (_) {
       return ['en_IN', 'en_US'];
     }
   }
 
+  bool isLocaleSupported(String localeId) {
+    if (_availableLocales.isEmpty) return true; // optimistic if not cached
+    final normalized = localeId.replaceAll('-', '_').toLowerCase();
+    return _availableLocales.any((l) {
+      final loc = l.replaceAll('-', '_').toLowerCase();
+      return loc == normalized || loc.startsWith('${normalized.split('_')[0]}_');
+    });
+  }
+
   @override
   Stream<SpeechRecognitionUpdate> startListening({String? localeId}) {
-    _preferredLocale = localeId;
+    String? effectiveLocale = localeId;
+
+    if (localeId != null && _availableLocales.isNotEmpty) {
+      if (!isLocaleSupported(localeId)) {
+        DebugLogger.speech(
+            'Locale $localeId not available on device. Falling back to en_IN');
+        effectiveLocale = 'en_IN';
+      }
+    }
+
+    _preferredLocale = effectiveLocale;
     _controller = StreamController<SpeechRecognitionUpdate>.broadcast(
       onCancel: () {
         stop();

@@ -2,7 +2,6 @@ import 'package:rescue_recipe/features/settings/domain/entities/user_preferences
 
 class SpokenStrings {
   const SpokenStrings._();
-
   static String stepOfTotal(int step, int total, GuideLanguage lang) {
     switch (lang) {
       case GuideLanguage.tamil:
@@ -10,10 +9,7 @@ class SpokenStrings {
       case GuideLanguage.hindi:
         return 'चरण $step / $total';
       case GuideLanguage.tanglish:
-
         return 'Step $step / $total';
-
-
       case GuideLanguage.english:
         return 'Step $step of $total';
     }

@@ -59,13 +59,19 @@ class VoiceInputBloc extends Bloc<VoiceInputEvent, VoiceInputState> {
   String? _selectedLocale;
   bool _isAutoAiMode = false;
   bool _fallbackToLiveNotice = false;
+  String? _unsupportedLocaleNotice;
 
   TranscriptAccumulator get accumulator => _accumulator;
   bool get isAutoAiMode => _isAutoAiMode;
   bool get fallbackToLiveNotice => _fallbackToLiveNotice;
+  String? get unsupportedLocaleNotice => _unsupportedLocaleNotice;
 
   void setLocale(String? localeId) {
     _selectedLocale = localeId;
+  }
+
+  void clearFallbackNotice() {
+    _fallbackToLiveNotice = false;
   }
 
   void setSpeakingOutput(bool isSpeaking) {
@@ -89,6 +95,7 @@ class VoiceInputBloc extends Bloc<VoiceInputEvent, VoiceInputState> {
     _isAutoAiMode = event.isAutoMode;
     _userExplicitlyStopped = false;
     _accumulator.reset();
+    _unsupportedLocaleNotice = null;
 
     emit(const VoiceInputRequestingPermission());
 
@@ -138,6 +145,23 @@ class VoiceInputBloc extends Bloc<VoiceInputEvent, VoiceInputState> {
         transcript: '',
       ));
       return;
+    }
+
+    // Locale availability check: fall back to en_IN if user's selection isn't supported
+    if (_selectedLocale != null && _selectedLocale != 'auto') {
+      final locales = await _speechRepository.getAvailableLocales();
+      final target = _selectedLocale!.replaceAll('-', '_').toLowerCase();
+      final isSupported = locales.any((l) {
+        final norm = l.replaceAll('-', '_').toLowerCase();
+        return norm == target || norm.startsWith('${target.split('_')[0]}_');
+      });
+
+      if (!isSupported) {
+        final langName = _selectedLocale!.startsWith('ta') ? 'Tamil' : 'Hindi';
+        _unsupportedLocaleNotice =
+            '$langName voice not installed on this phone, using English';
+        _selectedLocale = 'en_IN';
+      }
     }
 
     emit(const VoiceInputListening(transcript: '', soundLevel: 0.0));

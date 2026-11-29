@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/domain/ingredient_emoji.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/freshness_ring.dart';
-import '../../../../core/widgets/priority_chip.dart';
 import '../../../ingredients/domain/entities/ingredient.dart';
 
+/// "Use first" strip replacing the bulky radar with compact horizontal chips (emoji + name + time text).
 class UrgencyStrip extends StatelessWidget {
   const UrgencyStrip({
     super.key,
@@ -27,14 +27,14 @@ class UrgencyStrip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
                 child: Text(
-                  'Urgent Food Radar',
-                  style: context.text.titleSmall?.copyWith(
+                  'Use first',
+                  style: context.text.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.orange,
                   ),
@@ -56,22 +56,37 @@ class UrgencyStrip extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: 4),
         SizedBox(
-          height: 94,
+          height: 38,
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             scrollDirection: Axis.horizontal,
             itemCount: expiringItems.length,
-            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
             itemBuilder: (context, index) {
               final item = expiringItems[index];
               final isFocused = activeFocusIngredient != null &&
                   activeFocusIngredient!.toLowerCase() == item.name.toLowerCase();
 
-              return _UrgentItemCard(
-                item: item,
-                today: today,
+              final days = item.daysLeft(today: today);
+              final timeText = days == null
+                  ? 'No date'
+                  : days < 0
+                      ? 'Expired'
+                      : days == 0
+                          ? 'Today'
+                          : days == 1
+                              ? 'Tomorrow'
+                              : '${days}d left';
+
+              final emoji = IngredientEmoji.forIngredient(item.name);
+
+              return _CompactUseFirstChip(
+                emoji: emoji,
+                name: item.displayName,
+                timeText: timeText,
+                isCritical: days != null && days <= 1,
                 isFocused: isFocused,
                 onTap: () => onTapItem(item.name),
               );
@@ -83,65 +98,65 @@ class UrgencyStrip extends StatelessWidget {
   }
 }
 
-class _UrgentItemCard extends StatelessWidget {
-  const _UrgentItemCard({
-    required this.item,
-    required this.today,
+class _CompactUseFirstChip extends StatelessWidget {
+  const _CompactUseFirstChip({
+    required this.emoji,
+    required this.name,
+    required this.timeText,
+    required this.isCritical,
     required this.isFocused,
     required this.onTap,
   });
 
-  final Ingredient item;
-  final DateTime today;
+  final String emoji;
+  final String name;
+  final String timeText;
+  final bool isCritical;
   final bool isFocused;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final priority = item.priority(today: today);
     final theme = Theme.of(context);
+    final chipColor = isFocused
+        ? AppColors.orange.withValues(alpha: 0.18)
+        : (isCritical
+            ? AppColors.critical.withValues(alpha: 0.08)
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45));
+
+    final borderColor = isFocused
+        ? AppColors.orange
+        : (isCritical
+            ? AppColors.critical.withValues(alpha: 0.3)
+            : theme.dividerColor.withValues(alpha: 0.2));
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: AnimatedContainer(
-        duration: AppDurations.fast,
-        width: 140,
-        padding: const EdgeInsets.all(AppSpacing.sm),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: isFocused
-              ? AppColors.orange.withValues(alpha: 0.12)
-              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isFocused ? AppColors.orange : theme.dividerColor.withValues(alpha: 0.2),
-            width: isFocused ? 2 : 1,
-          ),
+          color: chipColor,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: borderColor, width: isFocused ? 1.5 : 1),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            FreshnessRing(
-              ingredientName: item.name,
-              daysLeft: item.daysLeft(today: today),
-              size: 44,
+            Text(emoji, style: context.text.bodyMedium),
+            const SizedBox(width: 5),
+            Text(
+              name,
+              style: context.text.labelSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: isFocused ? AppColors.orange : theme.colorScheme.onSurface,
+              ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    item.displayName,
-                    style: context.text.labelMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  PriorityChip(priority: priority),
-                ],
+            const SizedBox(width: 4),
+            Text(
+              '• $timeText',
+              style: AppTypography.cardMicro.copyWith(
+                color: isCritical ? AppColors.critical : AppColors.inkSoft,
               ),
             ),
           ],

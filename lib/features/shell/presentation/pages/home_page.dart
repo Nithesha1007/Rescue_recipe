@@ -767,19 +767,23 @@ class _ExpiringSoonCardsSection extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.xs),
-            SizedBox(
-              height: 120,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: expiringItems.length,
-                separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
-                itemBuilder: (ctx, idx) {
-                  final item = expiringItems[idx];
-                  final days = item.daysLeft(today: today);
+            Builder(
+              builder: (context) {
+                final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.2);
+                final cardHeight = 120.0 + (scale - 1.0) * 56.0;
+                return SizedBox(
+                  height: cardHeight,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: expiringItems.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+                    itemBuilder: (ctx, idx) {
+                      final item = expiringItems[idx];
+                      final days = item.daysLeft(today: today);
 
-                  return Container(
-                    width: 280,
-                    height: 120,
+                      return Container(
+                        width: 280,
+                        height: cardHeight,
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface,
@@ -839,6 +843,8 @@ class _ExpiringSoonCardsSection extends StatelessWidget {
                   );
                 },
               ),
+            );
+              },
             ),
           ],
         );

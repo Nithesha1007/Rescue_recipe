@@ -65,8 +65,14 @@ void main() {
 
       expect(find.text('Add Ingredient'), findsOneWidget);
       expect(find.text('Browse Categories'), findsOneWidget);
+      final listFinder = find.byKey(const Key('add_ingredient_form_scroll'));
+      final scrollCtrl = tester.widget<ListView>(listFinder).controller!;
+      await tester.scrollUntilVisible(
+        find.text('Quantity'),
+        100,
+        scrollable: find.descendant(of: listFinder, matching: find.byType(Scrollable)).first,
+      );
       expect(find.text('Quantity'), findsOneWidget);
-      final scrollCtrl = tester.widget<ListView>(find.byKey(const Key('add_ingredient_form_scroll'))).controller!;
       scrollCtrl.jumpTo(scrollCtrl.position.maxScrollExtent);
       await tester.pumpAndSettle();
       expect(find.text('Storage Location'), findsOneWidget);
@@ -194,8 +200,8 @@ void main() {
       expect(find.text('Expired 2d ago'), findsWidgets);
       await tester.scrollUntilVisible(find.text('Past its date. Check before use or discard.'), 100);
       expect(find.text('Past its date. Check before use or discard.'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Mark Discarded'), 100);
-      expect(find.text('Mark Discarded'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Discard'), 100);
+      expect(find.text('Discard'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

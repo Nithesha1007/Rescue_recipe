@@ -14,6 +14,7 @@ import '../../features/cooking/domain/usecases/finish_cooking.dart';
 import '../../features/cooking/domain/usecases/get_speech_rate.dart';
 import '../../features/cooking/domain/usecases/navigate_step.dart';
 import '../../features/cooking/domain/usecases/start_cooking.dart';
+import '../../features/cooking/domain/usecases/ask_the_chef.dart';
 import '../../features/cooking/domain/services/tts_voice_manager.dart';
 import '../../features/cooking/presentation/bloc/cooking_bloc.dart';
 import '../../features/ingredients/data/datasources/ingredient_local_datasource.dart';
@@ -590,6 +591,14 @@ Future<void> configureDependencies({
   if (!sl.isRegistered<GetSpeechRate>()) {
     sl.registerLazySingleton<GetSpeechRate>(GetSpeechRate.new);
   }
+  if (!sl.isRegistered<AskTheChef>()) {
+    sl.registerLazySingleton<AskTheChef>(
+      () => AskTheChef(
+        config: sl<AppConfig>(),
+        client: sl<http.Client>(),
+      ),
+    );
+  }
 
   // Phase 5: Cooking Bloc
   if (!sl.isRegistered<CookingBloc>()) {
@@ -605,6 +614,9 @@ Future<void> configureDependencies({
             : null,
         ttsVoiceManager: sl.isRegistered<TtsVoiceManager>()
             ? sl<TtsVoiceManager>()
+            : null,
+        askTheChef: sl.isRegistered<AskTheChef>()
+            ? sl<AskTheChef>()
             : null,
       ),
     );

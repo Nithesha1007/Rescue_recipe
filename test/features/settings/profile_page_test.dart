@@ -31,6 +31,8 @@ class _FakeTtsService implements TtsService {
   @override
   Future<void> stop() async {}
   @override
+  Future<void> setLanguage(String language) async {}
+  @override
   Future<void> setSpeechRate(double rate) async {}
   @override
   Future<void> setVolume(double volume) async {}

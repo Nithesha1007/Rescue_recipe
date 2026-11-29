@@ -54,6 +54,8 @@ class VoiceSessionControllerImpl implements VoiceSessionController {
   @override
   void setGuideLanguage(GuideLanguage language) {
     _guideLanguage = language;
+    final locale = _ttsVoiceManager.localeForGuideLanguage(language);
+    _ttsService.setLanguage(locale);
     _ttsVoiceManager.configureTtsLanguage(language);
   }
 

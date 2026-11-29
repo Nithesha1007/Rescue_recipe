@@ -143,6 +143,8 @@ abstract final class IngredientVocabulary {
     'oranges': 'orange',
     'mango': 'mango',
     'mangoes': 'mango',
+    'aam': 'mango',
+    'mambazham': 'mango',
     'papaya': 'papaya',
 
     // Grains, Pasta & Flours

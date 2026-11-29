@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -12,6 +11,8 @@ import '../../../../core/widgets/loading_skeleton.dart';
 import '../../../../core/widgets/recipe_card.dart';
 import '../../../../core/widgets/responsive_builder.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/pulsing_mic.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../cooking/presentation/pages/cooking_page.dart';
 import '../../../settings/domain/entities/cuisine_tag.dart';
 import '../../../shell/presentation/cubit/navigation_cubit.dart';
@@ -54,52 +55,15 @@ class _RecipesPageState extends State<RecipesPage> {
     }
   }
 
-  void _showConversationalVoiceDialog(BuildContext context) {
-    final controller = TextEditingController();
-    showDialog<void>(
+  void _showConversationalVoiceSheet(BuildContext context) {
+    showModalBottomSheet<void>(
       context: context,
-      builder: (dlgCtx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.mic, color: AppColors.orange),
-            SizedBox(width: 8),
-            Text('Ask for a Recipe'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Speak or type what you need (e.g. "something in 15 minutes", "without onions", "use tomatoes first", "vegetarian"):',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'e.g. ready in 20 minutes with spinach',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dlgCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final text = controller.text.trim();
-              Navigator.of(dlgCtx).pop();
-              if (text.isNotEmpty) {
-                final parsed = RecipeQueryParser.parse(text);
-                _applyParsedQuery(parsed);
-              }
-            },
-            child: const Text('Apply'),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => _VoiceRecipeQuerySheet(
+        onApply: (query) {
+          _applyParsedQuery(query);
+        },
       ),
     );
   }
@@ -342,7 +306,7 @@ class _RecipesPageState extends State<RecipesPage> {
           // Search / Filter pill
           Expanded(
             child: InkWell(
-              onTap: () => _showConversationalVoiceDialog(context),
+              onTap: () => _showConversationalVoiceSheet(context),
               borderRadius: BorderRadius.circular(AppRadius.pill),
               child: Container(
                 height: 42,
@@ -358,7 +322,7 @@ class _RecipesPageState extends State<RecipesPage> {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Search recipes...',
+                        'Search or ask for a recipe',
                         style: context.text.bodySmall?.copyWith(color: AppColors.inkSoft),
                       ),
                     ),
@@ -407,99 +371,20 @@ class _RecipesPageState extends State<RecipesPage> {
   }
 
   Widget _buildAiStatusBar(BuildContext context, {required RescueSuggestionsState state}) {
-    final config = sl.isRegistered<AppConfig>() ? sl<AppConfig>() : null;
-    final bool hasKey = config?.hasGeminiKey == true;
-
-    final String statusText;
-    final IconData statusIcon;
-    final Color statusColor;
-
-    if (!hasKey) {
-      statusText = 'No API key (bundled recipes active)';
-      statusIcon = Icons.key_off_rounded;
-      statusColor = AppColors.medium;
-    } else if (state.offlineReason != null) {
-      statusText = state.offlineReason!;
-      statusIcon = Icons.offline_bolt_rounded;
-      statusColor = AppColors.medium;
-    } else if (state.source == RecipeSource.gemini) {
-      statusText = 'AI recipes active';
-      statusIcon = Icons.auto_awesome_rounded;
-      statusColor = AppColors.low;
-    } else {
-      statusText = 'Bundled rescue recipes';
-      statusIcon = Icons.menu_book_rounded;
-      statusColor = AppColors.inkSoft;
-    }
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
-      decoration: BoxDecoration(
-        color: statusColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(statusIcon, size: 14, color: statusColor),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              statusText,
-              style: context.text.labelSmall?.copyWith(
-                color: statusColor,
-                fontWeight: FontWeight.bold,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (state.offlineReason != null || !hasKey) ...[
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                context.read<RescueSuggestionsCubit>().forceRegenerate();
-              },
-              child: Text(
-                'Retry',
-                style: context.text.labelSmall?.copyWith(
-                  color: AppColors.orange,
-                  fontWeight: FontWeight.bold,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
+    // Silent check per session; remove "No API key" yellow chip from this tab (display only in Profile > AI).
+    return const SizedBox.shrink();
   }
-
-
 
   Widget _buildActiveFilterChips(BuildContext context, RescueSuggestionsState state) {
     final cubit = context.read<RescueSuggestionsCubit>();
     final hasFilters = state.hasActiveFilters;
+    if (!hasFilters) return const SizedBox.shrink();
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         children: [
-          ActionChip(
-            avatar: const Icon(Icons.mic, size: 16, color: AppColors.orange),
-            label: const Text('Ask by voice'),
-            onPressed: () => _showConversationalVoiceDialog(context),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          ActionChip(
-            avatar: const Icon(Icons.tune_rounded, size: 16),
-            label: const Text('Filters'),
-            onPressed: () => _openFilterSheet(context),
-          ),
           if (state.activeTimeFilter != null) ...[
             const SizedBox(width: AppSpacing.xs),
             InputChip(
@@ -942,3 +827,180 @@ class _SectionTierHeader extends StatelessWidget {
     );
   }
 }
+
+class _VoiceRecipeQuerySheet extends StatefulWidget {
+  final ValueChanged<ParsedRecipeQuery> onApply;
+
+  const _VoiceRecipeQuerySheet({required this.onApply});
+
+  @override
+  State<_VoiceRecipeQuerySheet> createState() => _VoiceRecipeQuerySheetState();
+}
+
+class _VoiceRecipeQuerySheetState extends State<_VoiceRecipeQuerySheet> {
+  final TextEditingController _controller = TextEditingController();
+  ParsedRecipeQuery? _parsedQuery;
+  bool _isListening = false;
+
+  void _updateQuery(String text) {
+    if (text.trim().isEmpty) {
+      setState(() => _parsedQuery = null);
+    } else {
+      setState(() {
+        _parsedQuery = RecipeQueryParser.parse(text);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg + bottomInset),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.dividerColor.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                const Icon(Icons.auto_awesome_rounded, color: AppColors.orange, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  'Search or Ask for a Recipe',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Speak or type (e.g. "dinner in 20 mins", "vegetarian without onion", "use spinach"):',
+              style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Center(
+              child: PulsingMic(
+                state: _isListening ? PulsingMicState.listening : PulsingMicState.idle,
+                size: 56,
+                onTap: () {
+                  setState(() => _isListening = !_isListening);
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'e.g. ready in 15 minutes, vegetarian',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                prefixIcon: const Icon(Icons.mic_rounded, color: AppColors.orange),
+                suffixIcon: _controller.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () {
+                          _controller.clear();
+                          _updateQuery('');
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: _updateQuery,
+            ),
+            if (_parsedQuery != null && !_parsedQuery!.reset) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  if (_parsedQuery!.maxMinutes != null)
+                    Chip(
+                      avatar: const Icon(Icons.timer_outlined, size: 14),
+                      label: Text('≤ ${_parsedQuery!.maxMinutes} min'),
+                      backgroundColor: AppColors.orange.withValues(alpha: 0.15),
+                    ),
+                  if (_parsedQuery!.diet != null && _parsedQuery!.diet != DietTag.none)
+                    Chip(
+                      avatar: const Icon(Icons.eco_rounded, size: 14),
+                      label: Text(_parsedQuery!.diet!.displayName),
+                      backgroundColor: AppColors.limeSoft.withValues(alpha: 0.6),
+                    ),
+                  if (_parsedQuery!.focusIngredient != null)
+                    Chip(
+                      avatar: const Icon(Icons.check_circle_outline_rounded, size: 14),
+                      label: Text('Use ${_parsedQuery!.focusIngredient}'),
+                      backgroundColor: AppColors.orange.withValues(alpha: 0.15),
+                    ),
+                  if (_parsedQuery!.excludeIngredient != null)
+                    Chip(
+                      avatar: const Icon(Icons.block_rounded, size: 14),
+                      label: Text('No ${_parsedQuery!.excludeIngredient}'),
+                      backgroundColor: AppColors.critical.withValues(alpha: 0.12),
+                    ),
+                  if (_parsedQuery!.cuisine != null && _parsedQuery!.cuisine != CuisineTag.any)
+                    Chip(
+                      avatar: const Icon(Icons.public_rounded, size: 14),
+                      label: Text(_parsedQuery!.cuisine!.displayName),
+                      backgroundColor: AppColors.medium.withValues(alpha: 0.2),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Cancel',
+                    variant: AppButtonVariant.outlined,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppButton(
+                    label: 'Apply Filters',
+                    variant: AppButtonVariant.filled,
+                    onPressed: () {
+                      final text = _controller.text.trim();
+                      Navigator.of(context).pop();
+                      if (text.isNotEmpty) {
+                        final parsed = RecipeQueryParser.parse(text);
+                        widget.onApply(parsed);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

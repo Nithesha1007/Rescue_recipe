@@ -39,6 +39,9 @@ class FakeTtsService implements TtsService {
   }
 
   @override
+  Future<void> setLanguage(String language) async {}
+
+  @override
   Future<void> setPitch(double pitch) async {}
 
   @override

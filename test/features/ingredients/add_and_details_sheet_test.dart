@@ -22,7 +22,9 @@ void main() {
             builder: (context) => ElevatedButton(
               onPressed: () => AddIngredientSheet.show(
                 context,
-                onAdd: (item, another) async => added = item,
+                onAdd: (item, another) async {
+                  added = item;
+                },
               ),
               child: const Text('Open'),
             ),
@@ -30,6 +32,7 @@ void main() {
         ),
       ),
     );
+    expect(added, isNull);
 
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();

@@ -65,6 +65,12 @@ class SettingsCubit extends Cubit<SettingsState> {
     );
   }
 
+  Future<void> updateVoiceInputLanguage(VoiceInputLanguage lang) =>
+      updatePreferences(state.preferences.copyWith(voiceInputLanguage: lang));
+
+  Future<void> updateGuideLanguage(GuideLanguage lang) =>
+      updatePreferences(state.preferences.copyWith(guideLanguage: lang));
+
   Future<void> updateDiet(DietTag diet) =>
       updatePreferences(state.preferences.copyWith(diet: diet));
 

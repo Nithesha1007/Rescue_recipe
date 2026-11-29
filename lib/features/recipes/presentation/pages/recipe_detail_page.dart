@@ -10,6 +10,7 @@ import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../cooking/presentation/pages/cooking_page.dart';
 import '../../../cooking/presentation/widgets/language_chip_switcher.dart';
 import '../../../settings/domain/entities/user_preferences.dart';
+import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../../shopping/presentation/cubit/shopping_cubit.dart';
 import '../../data/datasources/saved_recipe_repository.dart';
 import '../../domain/entities/ranked_recipe.dart';
@@ -54,6 +55,25 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
         ? widget.rankedRecipe.recipe.servings
         : 2;
     _currentRecipe = widget.rankedRecipe.recipe;
+
+    if (sl.isRegistered<SettingsCubit>()) {
+      _selectedLanguage = sl<SettingsCubit>().state.preferences.guideLanguage;
+    }
+
+    if (_selectedLanguage != GuideLanguage.english && sl.isRegistered<TranslateRecipeContent>()) {
+      _isTranslating = true;
+      sl<TranslateRecipeContent>().execute(
+        recipe: widget.rankedRecipe.recipe,
+        targetLanguage: _selectedLanguage,
+      ).then((translated) {
+        if (mounted) {
+          setState(() {
+            _currentRecipe = ServingsScaler.scaleRecipe(translated, _targetServings);
+            _isTranslating = false;
+          });
+        }
+      });
+    }
 
     _checkSavedStatus();
     _resolveImage();
@@ -153,7 +173,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
             SliverAppBar(
-              expandedHeight: 220,
+              expandedHeight: 200,
               pinned: true,
               leading: IconButton(
                 icon: const CircleAvatar(
@@ -195,6 +215,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                       recipe: _currentRecipe,
                       photoUrl: _photoUrl,
                       borderRadius: BorderRadius.zero,
+                      showCreditBadge: true,
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -202,13 +223,31 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withValues(alpha: 0.38),
+                            AppColors.ink.withValues(alpha: 0.38),
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.54),
+                            AppColors.ink.withValues(alpha: 0.54),
                           ],
                         ),
                       ),
                     ),
+                    if (_photoCredit != null)
+                      Positioned(
+                        bottom: 6,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.black45,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            _photoCredit!,
+                            style: AppTypography.cardMicro.copyWith(
+                              color: AppColors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -288,7 +327,10 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
               HapticFeedback.mediumImpact();
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => CookingPage(recipe: _currentRecipe),
+                  builder: (_) => CookingPage(
+                    recipe: _currentRecipe,
+                    initialLanguage: _selectedLanguage,
+                  ),
                 ),
               );
             },
@@ -325,6 +367,10 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                   _selectedLanguage = lang;
                   _isTranslating = true;
                 });
+
+                if (mounted && sl.isRegistered<SettingsCubit>()) {
+                  context.read<SettingsCubit>().updateGuideLanguage(lang);
+                }
 
                 if (lang == GuideLanguage.english) {
                   setState(() {
@@ -527,94 +573,78 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
   }
 
   Widget _buildPillFactsRow(BuildContext context) {
-    return Row(
+    final text = Theme.of(context).textTheme;
+    final coveredItems = widget.rankedRecipe.matchedExpiringIngredients.map((m) => m.name).toList();
+    final rescueText = coveredItems.isNotEmpty
+        ? 'Rescues your ${coveredItems.join(', ')}'
+        : widget.rankedRecipe.reason;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _buildFactTile(
-            context,
-            icon: Icons.timer_outlined,
-            title: '${_currentRecipe.minutes}m',
-            subtitle: 'Ready',
-          ),
+        Row(
+          children: [
+            const Icon(Icons.bolt_rounded, size: 16, color: AppColors.orange),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                rescueText,
+                style: text.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.orange,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: _buildFactTile(
-            context,
-            icon: Icons.people_outline_rounded,
-            title: '$_targetServings serv',
-            subtitle: 'Yield',
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: _buildFactTile(
-            context,
-            icon: Icons.speed_rounded,
-            title: _currentRecipe.difficulty,
-            subtitle: 'Skill',
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: _buildFactTile(
-            context,
-            icon: Icons.ramen_dining_rounded,
-            title: _currentRecipe.cuisine ?? 'Everyday',
-            subtitle: 'Style',
-          ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.xs,
+          children: [
+            _buildFactItem(
+              icon: Icons.timer_outlined,
+              label: '${_currentRecipe.minutes} min',
+              textStyle: text.bodySmall,
+            ),
+            _buildFactItem(
+              icon: Icons.people_outline_rounded,
+              label: '$_targetServings serv',
+              textStyle: text.bodySmall,
+            ),
+            _buildFactItem(
+              icon: Icons.speed_rounded,
+              label: _currentRecipe.difficulty,
+              textStyle: text.bodySmall,
+            ),
+            _buildFactItem(
+              icon: Icons.restaurant_menu_rounded,
+              label: _currentRecipe.cuisine ?? 'Everyday',
+              textStyle: text.bodySmall,
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildFactTile(
-    BuildContext context, {
+  Widget _buildFactItem({
     required IconData icon,
-    required String title,
-    required String subtitle,
+    required String label,
+    TextStyle? textStyle,
   }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final text = theme.textTheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.orange),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              title,
-              style: text.labelSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: scheme.onSurface,
-              ),
-              maxLines: 1,
-            ),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              subtitle,
-              style: AppTypography.badgeTiny.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-              maxLines: 1,
-            ),
-          ),
-        ],
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: AppColors.orange),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: textStyle?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 

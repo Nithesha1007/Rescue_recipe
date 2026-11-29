@@ -28,6 +28,9 @@ class CookingState extends Equatable {
   final bool isTimerActive;
   final GuideLanguage guideLanguage;
   final bool isVoiceDataMissing;
+  final bool isChefListening;
+  final String? chefAnswer;
+  final bool isChefThinking;
 
   const CookingState({
     this.flowStatus = CookingFlowStatus.initial,
@@ -43,6 +46,9 @@ class CookingState extends Equatable {
     this.isTimerActive = false,
     this.guideLanguage = GuideLanguage.english,
     this.isVoiceDataMissing = false,
+    this.isChefListening = false,
+    this.chefAnswer,
+    this.isChefThinking = false,
   });
 
   bool get isPaused => flowStatus == CookingFlowStatus.paused;
@@ -61,6 +67,9 @@ class CookingState extends Equatable {
     bool? isTimerActive,
     GuideLanguage? guideLanguage,
     bool? isVoiceDataMissing,
+    bool? isChefListening,
+    String? Function()? chefAnswer,
+    bool? isChefThinking,
   }) {
     return CookingState(
       flowStatus: flowStatus ?? this.flowStatus,
@@ -76,6 +85,9 @@ class CookingState extends Equatable {
       isTimerActive: isTimerActive ?? this.isTimerActive,
       guideLanguage: guideLanguage ?? this.guideLanguage,
       isVoiceDataMissing: isVoiceDataMissing ?? this.isVoiceDataMissing,
+      isChefListening: isChefListening ?? this.isChefListening,
+      chefAnswer: chefAnswer != null ? chefAnswer() : this.chefAnswer,
+      isChefThinking: isChefThinking ?? this.isChefThinking,
     );
   }
 
@@ -94,5 +106,8 @@ class CookingState extends Equatable {
         isTimerActive,
         guideLanguage,
         isVoiceDataMissing,
+        isChefListening,
+        chefAnswer,
+        isChefThinking,
       ];
 }

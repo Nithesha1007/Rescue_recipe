@@ -12,6 +12,7 @@ import '../../domain/usecases/compute_inventory_deduction.dart';
 import '../../domain/usecases/finish_cooking.dart';
 import '../../domain/usecases/navigate_step.dart';
 import '../../domain/usecases/start_cooking.dart';
+import '../../domain/usecases/ask_the_chef.dart';
 import '../../domain/utils/answer_quantity.dart';
 import 'cooking_event.dart';
 import 'cooking_state.dart';
@@ -24,6 +25,7 @@ class CookingBloc extends Bloc<CookingEvent, CookingState> {
   final VoiceSessionController _voiceController;
   final TranslateRecipeContent? _translateRecipeContent;
   final TtsVoiceManager _ttsVoiceManager;
+  final AskTheChef? _askTheChef;
 
   StreamSubscription<AudioSessionState>? _audioStateSub;
   StreamSubscription<VoiceCommand>? _commandSub;
@@ -37,6 +39,7 @@ class CookingBloc extends Bloc<CookingEvent, CookingState> {
     required VoiceSessionController voiceController,
     TranslateRecipeContent? translateRecipeContent,
     TtsVoiceManager? ttsVoiceManager,
+    AskTheChef? askTheChef,
   })  : _startCooking = startCooking,
         _navigateStep = navigateStep,
         _computeInventoryDeduction = computeInventoryDeduction,
@@ -44,6 +47,7 @@ class CookingBloc extends Bloc<CookingEvent, CookingState> {
         _voiceController = voiceController,
         _translateRecipeContent = translateRecipeContent,
         _ttsVoiceManager = ttsVoiceManager ?? TtsVoiceManager(),
+        _askTheChef = askTheChef,
         super(const CookingState()) {
     on<CookingStarted>(_onCookingStarted);
     on<GuideLanguageChanged>(_onGuideLanguageChanged);
@@ -55,6 +59,8 @@ class CookingBloc extends Bloc<CookingEvent, CookingState> {
     on<CookingResumedTriggered>(_onCookingResumed);
     on<CookingStartOverTriggered>(_onCookingStartOver);
     on<MicToggled>(_onMicToggled);
+    on<AskChefMicToggled>(_onAskChefMicToggled);
+    on<AskChefQuerySubmitted>(_onAskChefQuerySubmitted);
     on<VoiceCommandReceived>(_onVoiceCommandReceived);
     on<AudioSessionStateChanged>(_onAudioSessionStateChanged);
     on<AppLifecycleStatusChanged>(_onAppLifecycleChanged);
@@ -83,10 +89,13 @@ class CookingBloc extends Bloc<CookingEvent, CookingState> {
       guideLanguage: event.guideLanguage,
     ));
 
-    _voiceController.setGuideLanguage(event.guideLanguage);
-
     // Check voice data availability
     final isVoiceAvailable = await _ttsVoiceManager.isLanguageAvailable(event.guideLanguage);
+    if (isVoiceAvailable) {
+      _voiceController.setGuideLanguage(event.guideLanguage);
+    } else {
+      _voiceController.setGuideLanguage(GuideLanguage.english);
+    }
 
     Recipe recipeToUse = event.recipe;
     if (event.guideLanguage != GuideLanguage.english && _translateRecipeContent != null) {
@@ -142,8 +151,12 @@ class CookingBloc extends Bloc<CookingEvent, CookingState> {
     final session = state.session;
     if (session == null) return;
 
-    _voiceController.setGuideLanguage(event.guideLanguage);
     final isVoiceAvailable = await _ttsVoiceManager.isLanguageAvailable(event.guideLanguage);
+    if (isVoiceAvailable) {
+      _voiceController.setGuideLanguage(event.guideLanguage);
+    } else {
+      _voiceController.setGuideLanguage(GuideLanguage.english);
+    }
 
     Recipe translatedRecipe = session.recipe;
     if (event.guideLanguage != GuideLanguage.english && _translateRecipeContent != null) {
@@ -495,14 +508,97 @@ class CookingBloc extends Bloc<CookingEvent, CookingState> {
         break;
       case CommandUnknown(:final rawText):
         if (rawText.isNotEmpty) {
-          emit(state.copyWith(
-              spokenFeedback: "Sorry, I didn't catch that. Say next, back, repeat, or pause."));
-          await _voiceController.speak("Sorry, I didn't catch that.");
-          if (!isClosed && state.flowStatus == CookingFlowStatus.running) {
-            _voiceController.startListening();
+          if (state.isChefListening || _isChefQuestion(rawText)) {
+            await _handleChefQuery(rawText, emit);
+          } else {
+            emit(state.copyWith(
+                spokenFeedback: "Sorry, I didn't catch that. Say next, back, repeat, or pause."));
+            await _voiceController.speak("Sorry, I didn't catch that.");
+            if (!isClosed && state.flowStatus == CookingFlowStatus.running) {
+              _voiceController.startListening();
+            }
           }
         }
         break;
+    }
+  }
+
+  bool _isChefQuestion(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('?') ||
+        lower.contains('how') ||
+        lower.contains('what') ||
+        lower.contains('can i') ||
+        lower.contains('why') ||
+        lower.contains('substitute') ||
+        lower.contains('replace') ||
+        lower.contains('எப்படி') ||
+        lower.contains('என்ன') ||
+        lower.contains('badhila') ||
+        lower.contains('eppadi') ||
+        lower.contains('enna') ||
+        lower.contains('kaise') ||
+        lower.contains('kya') ||
+        lower.contains('कैसे') ||
+        lower.contains('क्या');
+  }
+
+  Future<void> _onAskChefMicToggled(
+    AskChefMicToggled event,
+    Emitter<CookingState> emit,
+  ) async {
+    if (state.isChefListening) {
+      emit(state.copyWith(isChefListening: false));
+      await _voiceController.stopAll();
+    } else {
+      emit(state.copyWith(isChefListening: true));
+      await _voiceController.startListening();
+    }
+  }
+
+  Future<void> _onAskChefQuerySubmitted(
+    AskChefQuerySubmitted event,
+    Emitter<CookingState> emit,
+  ) async {
+    await _handleChefQuery(event.query, emit);
+  }
+
+  Future<void> _handleChefQuery(
+    String query,
+    Emitter<CookingState> emit,
+  ) async {
+    final session = state.session;
+    if (session == null || query.trim().isEmpty) return;
+
+    emit(state.copyWith(
+      isChefThinking: true,
+      isChefListening: false,
+    ));
+
+    await _voiceController.stopAll();
+
+    final chef = _askTheChef;
+    final String answer;
+    if (chef != null) {
+      answer = await chef.ask(
+        query: query,
+        recipe: session.recipe,
+        currentStepIndex: session.currentStepIndex,
+        guideLanguage: state.guideLanguage,
+      );
+    } else {
+      answer = "I'm ready to help you with recipe steps and ingredients!";
+    }
+
+    emit(state.copyWith(
+      isChefThinking: false,
+      chefAnswer: () => answer,
+      spokenFeedback: answer,
+    ));
+
+    await _voiceController.speak(answer);
+    if (!isClosed && state.flowStatus == CookingFlowStatus.running) {
+      _voiceController.startListening();
     }
   }
 

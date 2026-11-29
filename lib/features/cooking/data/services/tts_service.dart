@@ -7,6 +7,7 @@ abstract class TtsService {
   Future<void> init();
   Future<void> speak(String text);
   Future<void> stop();
+  Future<void> setLanguage(String language);
   Future<void> setSpeechRate(double rate);
   Future<void> setVolume(double volume);
   Future<void> setPitch(double pitch);
@@ -153,6 +154,17 @@ class FlutterTtsServiceImpl implements TtsService {
     _safetyTimer?.cancel();
     _safetyTimer = null;
     await _flutterTts.stop();
+  }
+
+  @override
+  Future<void> setLanguage(String language) async {
+    _currentLanguage = language;
+    try {
+      await _flutterTts.setLanguage(language);
+      DebugLogger.tts('TTS language set to: $language');
+    } catch (e) {
+      DebugLogger.tts('Failed to set TTS language to $language: $e');
+    }
   }
 
   @override

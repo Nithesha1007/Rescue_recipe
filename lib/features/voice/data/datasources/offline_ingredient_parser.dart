@@ -3,6 +3,7 @@ import '../../domain/entities/extracted_ingredient.dart';
 
 abstract final class OfflineIngredientParser {
   static const Map<String, double> _numberWords = {
+    // English
     'one': 1,
     'two': 2,
     'three': 3,
@@ -17,6 +18,47 @@ abstract final class OfflineIngredientParser {
     'half a': 0.5,
     'a': 1,
     'an': 1,
+
+    // Tamil & Tanglish
+    'ஒன்று': 1,
+    'இரண்டு': 2,
+    'மூன்று': 3,
+    'நான்கு': 4,
+    'ஐந்து': 5,
+    'ஒரு': 1,
+    'ரெண்டு': 2,
+    'ரண்டு': 2,
+    'rendu': 2,
+    'onnu': 1,
+    'oru': 1,
+    'moonu': 3,
+    'naalu': 4,
+    'anju': 5,
+    'paadhi': 0.5,
+    'arai': 0.5,
+
+    // Hindi & Hinglish
+    'एक': 1,
+    'दो': 2,
+    'तीन': 3,
+    'चार': 4,
+    'पांच': 5,
+    'छह': 6,
+    'सात': 7,
+    'आठ': 8,
+    'नौ': 9,
+    'दस': 10,
+    'आधा': 0.5,
+    'ek': 1,
+    'do': 2,
+    'teen': 3,
+    'tin': 3,
+    'chaar': 4,
+    'char': 4,
+    'paanch': 5,
+    'panch': 5,
+    'aadha': 0.5,
+    'adha': 0.5,
   };
 
   static const List<String> _units = [
@@ -46,6 +88,16 @@ abstract final class OfflineIngredientParser {
     'tablespoons',
     'teaspoon',
     'teaspoons',
+    'கிலோ',
+    'கிராம்',
+    'லிட்டர்',
+    'கப்',
+    'துண்டு',
+    'किलो',
+    'ग्राम',
+    'लीटर',
+    'कप',
+    'टुकड़ा',
   ];
 
   static List<ExtractedIngredient> parse(String text) {
@@ -66,6 +118,14 @@ abstract final class OfflineIngredientParser {
       'there are',
       'here is',
       'here are',
+      'நான் வைத்திருக்கிறேன்',
+      'என்னிடம் இருக்கிறது',
+      'என்கிட்ட இருக்கு',
+      'enkitta irukku',
+      'mere paas hai',
+      'mere paas',
+      'मेरे पास है',
+      'मेरे पास',
     ];
 
     for (final prefix in fillerPrefixes) {
@@ -77,12 +137,12 @@ abstract final class OfflineIngredientParser {
     // 3. Remove expiry clauses from ingredient scanning
     // First, remove separate clauses like "my tomatoes expire tomorrow"
     cleanedText = cleanedText.replaceAll(
-      RegExp(r'\bmy\s+[a-zA-Z]+\s+(?:expires|expire|expiring)\s+[a-zA-Z0-9\s]+(?:[\.,;]|$)', caseSensitive: false),
+      RegExp(r'\b(?:my|ennoda|meri)\s+[a-zA-Z\u0B80-\u0BFF\u0900-\u097F]+\s+(?:expires|expire|expiring)\s+[^\.,;]+(?:[\.,;]|$)', caseSensitive: false),
       ' ',
     );
-    // Next, remove inline expiry phrases like "expiring in 3 days" leaving the ingredient name
+    // Next, remove inline expiry phrases like "expiring tomorrow" leaving the ingredient name
     cleanedText = cleanedText.replaceAll(
-      RegExp(r'\b(?:expires|expire|expiring)\s+[a-zA-Z0-9\s]+?(?=(?:,|and\b|$))', caseSensitive: false),
+      RegExp(r'\b(?:expires|expire|expiring)\s+[a-zA-Z0-9\s]+?(?=(?:,|[;\n]|\band\b|$))', caseSensitive: false),
       ' ',
     );
 
@@ -103,14 +163,24 @@ abstract final class OfflineIngredientParser {
     final List<_MatchSpan> spans = [];
 
     for (final alias in IngredientVocabulary.sortedAliases) {
-      final reg = RegExp(r'\b' + RegExp.escape(alias) + r'\b');
+      final reg = RegExp(r'(?:^|[^\p{L}\p{N}])' + RegExp.escape(alias) + r'(?:$|[^\p{L}\p{N}])', unicode: true);
       for (final match in reg.allMatches(lower)) {
+        // Adjust start and end offsets if boundary characters matched
+        int matchStart = match.start;
+        int matchEnd = match.end;
+        final matchedStr = lower.substring(matchStart, matchEnd);
+        final innerStart = matchedStr.indexOf(alias);
+        if (innerStart != -1) {
+          matchStart += innerStart;
+          matchEnd = matchStart + alias.length;
+        }
+
         // Prevent overlapping with already claimed spans
-        final collides = spans.any((s) => (match.start < s.end && match.end > s.start));
+        final collides = spans.any((s) => (matchStart < s.end && matchEnd > s.start));
         if (!collides) {
           spans.add(_MatchSpan(
-            start: match.start,
-            end: match.end,
+            start: matchStart,
+            end: matchEnd,
             alias: alias,
             canonical: IngredientVocabulary.resolve(alias),
           ));
@@ -183,7 +253,7 @@ abstract final class OfflineIngredientParser {
 
     // Check number words
     for (final entry in _numberWords.entries) {
-      final reg = RegExp(r'\b' + entry.key + r'(?:\s+([a-zA-Z]+))?$');
+      final reg = RegExp(r'(?:^|[^\p{L}\p{N}])' + RegExp.escape(entry.key) + r'(?:\s+([a-zA-Z\u0B80-\u0BFF\u0900-\u097F]+))?$', unicode: true);
       final match = reg.firstMatch(lower);
       if (match != null) {
         final rawUnit = match.group(1);

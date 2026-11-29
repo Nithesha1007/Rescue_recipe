@@ -61,22 +61,16 @@ abstract final class RecipeQueryParser {
     String? focusIngredient;
     String? excludeIngredient;
 
-    // Time extraction
-    if (query.contains('half an hour') || query.contains('30 min') || query.contains('30 minutes')) {
+    // Time extraction: explicit numbers first, then keyword fallbacks
+    final match = RegExp(r'(\d+)\s*(mins?|minutes?)').firstMatch(query);
+    if (match != null) {
+      maxMinutes = int.tryParse(match.group(1)!);
+    } else if (query.contains('half an hour')) {
       maxMinutes = 30;
-    } else if (query.contains('15 min') || query.contains('15 minutes') || query.contains('quick') || query.contains('fast')) {
-      maxMinutes = 15;
-    } else if (query.contains('20 min') || query.contains('20 minutes')) {
-      maxMinutes = 20;
-    } else if (query.contains('45 min') || query.contains('45 minutes')) {
-      maxMinutes = 45;
-    } else if (query.contains('1 hour') || query.contains('an hour') || query.contains('60 min')) {
+    } else if (query.contains('1 hour') || query.contains('an hour')) {
       maxMinutes = 60;
-    } else {
-      final match = RegExp(r'(\d+)\s*(mins?|minutes?)').firstMatch(query);
-      if (match != null) {
-        maxMinutes = int.tryParse(match.group(1)!);
-      }
+    } else if (query.contains('quick') || query.contains('fast')) {
+      maxMinutes = 15;
     }
 
     // Diet extraction

@@ -49,8 +49,8 @@ class DishArt extends StatelessWidget {
     // Derive gradient from cuisine / title
     final (startColor, endColor) = _getGradientColors(recipe.cuisine ?? '');
 
-    // Main ingredient emojis
-    final emojis = _getMainEmojis(recipe);
+    // Single dish emoji
+    final emoji = _getMainEmoji(recipe);
 
     return ClipRRect(
       borderRadius: borderRadius ?? BorderRadius.circular(AppRadius.lg),
@@ -78,24 +78,15 @@ class DishArt extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final emoji in emojis)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Text(
-                              emoji,
-                              style: const TextStyle(fontSize: 38),
-                            ),
-                          ),
-                      ],
+                    Text(
+                      emoji,
+                      style: Theme.of(context).textTheme.displayMedium,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.18),
+                        color: AppColors.ink.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Row(
@@ -141,20 +132,38 @@ class DishArt extends StatelessWidget {
     return (AppColors.dishArtWarm1, AppColors.dishArtWarm2);
   }
 
-  List<String> _getMainEmojis(Recipe recipe) {
-    final result = <String>[];
+  String _getMainEmoji(Recipe recipe) {
+    final title = recipe.title.toLowerCase();
+    if (title.contains('curry') || title.contains('dal') || title.contains('sambar')) {
+      return '🍛';
+    }
+    if (title.contains('soup') || title.contains('stew') || title.contains('broth')) {
+      return '🍲';
+    }
+    if (title.contains('fry') || title.contains('scramble') || title.contains('omlet') || title.contains('egg')) {
+      return '🍳';
+    }
+    if (title.contains('rice') || title.contains('biryani') || title.contains('pulao')) {
+      return '🍚';
+    }
+    if (title.contains('salad') || title.contains('bowl')) {
+      return '🥗';
+    }
+    if (title.contains('pasta') || title.contains('noodle')) {
+      return '🍝';
+    }
+    if (title.contains('sandwich') || title.contains('toast')) {
+      return '🥪';
+    }
+    // Check primary non-pantry ingredient
     for (final ing in recipe.ingredients) {
       if (ing.isPantryStaple) continue;
-      final emoji = IngredientEmoji.forIngredient(ing.name);
-      if (emoji != IngredientEmoji.fallback && !result.contains(emoji)) {
-        result.add(emoji);
-        if (result.length >= 2) break;
+      final e = IngredientEmoji.forIngredient(ing.name);
+      if (e != IngredientEmoji.fallback) {
+        return e;
       }
     }
-    if (result.isEmpty) {
-      result.add('🍲');
-    }
-    return result;
+    return '🥘';
   }
 
   IconData _getDishTypeIcon(Recipe recipe) {

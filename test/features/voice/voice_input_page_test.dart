@@ -148,7 +148,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Review ingredients'), findsOneWidget);
-    expect(find.text('Add all to My Kitchen'), findsOneWidget);
+    expect(find.text('Save and see recipes'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

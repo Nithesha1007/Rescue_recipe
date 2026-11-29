@@ -598,13 +598,20 @@ class _KitchenPageState extends State<KitchenPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('My Kitchen', style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'My Kitchen',
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             BlocBuilder<InventoryCubit, InventoryState>(
               builder: (context, state) {
                 final count = state is InventoryLoaded ? state.items.length : 0;
                 return Text(
                   '$count item${count == 1 ? "" : "s"}',
                   style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 );
               },
             ),
@@ -613,18 +620,21 @@ class _KitchenPageState extends State<KitchenPage> {
         actions: [
           // Sort button opening sort bottom sheet
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.sort_rounded),
             tooltip: 'Sort ingredients',
             onPressed: () => _showSortSheet(context),
           ),
           // Filter button opening bottom sheet
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.tune_rounded),
             tooltip: 'Filter categories',
             onPressed: () => _showFilterSheet(context),
           ),
           // View toggle
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: Icon(_isGridMode ? Icons.view_list_rounded : Icons.grid_view_rounded),
             tooltip: _isGridMode ? 'List view' : 'Grid view',
             onPressed: () => setState(() => _isGridMode = !_isGridMode),
@@ -1194,22 +1204,30 @@ class _KitchenPageState extends State<KitchenPage> {
                         ),
                       ],
                     ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          timeText,
-                          style: text.labelMedium?.copyWith(
-                            color: urgency,
-                            fontWeight: FontWeight.bold,
+                    trailing: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 112),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              timeText,
+                              style: text.labelMedium?.copyWith(
+                                color: urgency,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.more_vert_rounded),
-                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                          onPressed: () => _showItemActionSheet(context, item),
-                        ),
-                      ],
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.more_vert_rounded),
+                            constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
+                            onPressed: () => _showItemActionSheet(context, item),
+                          ),
+                        ],
+                      ),
                     ),
                     onTap: () => _openDetailsSheet(item),
                   ),

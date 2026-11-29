@@ -40,6 +40,11 @@ class FakeFlutterTtsService implements TtsService {
   }
 
   @override
+  Future<void> setLanguage(String language) async {
+    currentLang = language;
+  }
+
+  @override
   Future<void> setSpeechRate(double rate) async {
     speechRate = rate;
   }

@@ -25,19 +25,33 @@ import '../widgets/cooking_ingredients_sheet.dart';
 import '../widgets/finish_confirmation_sheet.dart';
 import '../widgets/language_chip_switcher.dart';
 import '../../data/services/tts_service.dart';
+import '../../../settings/presentation/cubit/settings_cubit.dart';
 
 class CookingPage extends StatelessWidget {
   final Recipe recipe;
+  final GuideLanguage? initialLanguage;
 
   const CookingPage({
     super.key,
     required this.recipe,
+    this.initialLanguage,
   });
 
   @override
   Widget build(BuildContext context) {
+    SettingsCubit? settingsCubit;
+    try {
+      settingsCubit = context.read<SettingsCubit>();
+    } catch (_) {
+      settingsCubit = null;
+    }
+    final effectiveLanguage = initialLanguage ??
+        settingsCubit?.state.preferences.guideLanguage ??
+        GuideLanguage.english;
+
     return BlocProvider(
-      create: (_) => sl<CookingBloc>()..add(CookingStarted(recipe)),
+      create: (_) => sl<CookingBloc>()
+        ..add(CookingStarted(recipe, guideLanguage: effectiveLanguage)),
       child: const _CookingView(),
     );
   }
@@ -51,6 +65,9 @@ class _CookingView extends StatefulWidget {
 }
 
 class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver {
+  final TextEditingController _chefInputController = TextEditingController();
+  bool _showChefInputField = false;
+
   @override
   void initState() {
     super.initState();
@@ -69,6 +86,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
+    _chefInputController.dispose();
     super.dispose();
   }
 
@@ -87,7 +105,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
           appBar: AppBar(
             title: Text(
               state.session?.recipe.title ?? 'Cooking Mode',
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             actions: [
@@ -339,42 +357,78 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Step ${session.currentStepIndex + 1} of ${session.totalSteps}',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: AppColors.orange,
-                    fontWeight: FontWeight.bold,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Step ${session.currentStepIndex + 1} of ${session.totalSteps}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: AppColors.orange,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.volume_up_rounded, size: AppSizes.iconSm),
-                tooltip: 'Read again',
-                onPressed: () {
-                  context.read<CookingBloc>().add(const StepRepeatTriggered());
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              if (tip != null && tip.isNotEmpty)
-                Chip(
-                  avatar: const Icon(Icons.lightbulb_outline_rounded, size: 16),
-                  label: Text('Tip: $tip', style: theme.textTheme.labelSmall),
-                  backgroundColor: AppColors.limeSoft,
+                IconButton(
+                  icon: const Icon(Icons.volume_up_rounded, size: AppSizes.iconSm),
+                  tooltip: 'Read again',
+                  onPressed: () {
+                    context.read<CookingBloc>().add(const StepRepeatTriggered());
+                  },
                 ),
-              if (minutes != null && minutes > 0)
-                ActionChip(
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            // Large Step Text at top
+            Text(
+              session.currentStepText,
+              style: theme.textTheme.titleMedium?.copyWith(
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            // Big Step Ingredients Chips
+            Builder(
+              builder: (_) {
+                final stepIngredients = StepIngredientLinker.linkIngredientsForStep(
+                  step: step,
+                  recipeIngredients: session.recipe.ingredients,
+                );
+                if (stepIngredients.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: stepIngredients.map((ing) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.orange.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(color: AppColors.orange.withValues(alpha: 0.35)),
+                        ),
+                        child: Text(
+                          StepIngredientLinker.formatChipLabel(ing),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: AppColors.orangeDark,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                );
+              },
+            ),
+            if (minutes != null && minutes > 0) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ActionChip(
                   avatar: const Icon(Icons.timer_outlined, size: 16),
                   label: Text(
                     state.isTimerActive
@@ -394,57 +448,97 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
                     }
                   },
                 ),
+              ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-
-          // Big Step Ingredients Chips
-          Builder(
-            builder: (_) {
-              final stepIngredients = StepIngredientLinker.linkIngredientsForStep(
-                step: step,
-                recipeIngredients: session.recipe.ingredients,
-              );
-              if (stepIngredients.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                child: Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: stepIngredients.map((ing) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.orange.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        border: Border.all(color: AppColors.orange.withValues(alpha: 0.35)),
-                      ),
+            // Fully Wrapped Tip Note (never clipped!)
+            if (tip != null && tip.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.limeSoft.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.lime.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.lightbulb_outline_rounded, size: 20, color: AppColors.forestMid),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
                       child: Text(
-                        StepIngredientLinker.formatChipLabel(ing),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: AppColors.orangeDark,
-                          fontWeight: FontWeight.bold,
+                        'Tip: $tip',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.forest,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    );
-                  }).toList(),
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            session.currentStepText,
-            style: theme.textTheme.titleMedium?.copyWith(
-              height: 1.45,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+              ),
+            ],
+            // Chef Response or Thinking
+            if (state.isChefThinking) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.cream,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.orange.withValues(alpha: 0.3)),
+                ),
+                child: const Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.orange),
+                    ),
+                    SizedBox(width: AppSpacing.sm),
+                    Text(
+                      '🧑‍🍳 Chef is answering...',
+                      style: TextStyle(
+                        color: AppColors.orangeDark,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (state.chefAnswer != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.cream,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.orange.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('🧑‍🍳', style: theme.textTheme.titleLarge),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        state.chefAnswer!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   String _formatTimer(int seconds) {
     final m = seconds ~/ 60;
@@ -505,11 +599,51 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
             selectedLanguage: state.guideLanguage,
             onLanguageSelected: (lang) {
               context.read<CookingBloc>().add(GuideLanguageChanged(lang));
+              try {
+                context.read<SettingsCubit>().updateGuideLanguage(lang);
+              } catch (_) {}
             },
           ),
           const SizedBox(height: AppSpacing.xs),
-          _buildMicButton(context, state),
-          const SizedBox(height: AppSpacing.sm),
+          _buildMicAndChefControls(context, state),
+          if (_showChefInputField) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _chefInputController,
+                    decoration: InputDecoration(
+                      hintText: 'Ask Chef anything...',
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                    onSubmitted: (text) {
+                      if (text.trim().isNotEmpty) {
+                        context.read<CookingBloc>().add(AskChefQuerySubmitted(text.trim()));
+                        _chefInputController.clear();
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  icon: const Icon(Icons.send_rounded, color: AppColors.orange),
+                  onPressed: () {
+                    final text = _chefInputController.text.trim();
+                    if (text.isNotEmpty) {
+                      context.read<CookingBloc>().add(AskChefQuerySubmitted(text));
+                      _chefInputController.clear();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xs),
           _buildVoiceHintChips(context, state.guideLanguage),
           const SizedBox(height: AppSpacing.sm),
           _buildControlButtons(context, state, session),
@@ -550,7 +684,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
     );
   }
 
-  Widget _buildMicButton(BuildContext context, CookingState state) {
+  Widget _buildMicAndChefControls(BuildContext context, CookingState state) {
     final micState = switch (state.audioState) {
       AudioSessionState.listening => PulsingMicState.listening,
       AudioSessionState.speaking => PulsingMicState.speaking,
@@ -558,31 +692,86 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
       _ => state.isPaused ? PulsingMicState.paused : PulsingMicState.idle,
     };
 
-    final hintText = switch (state.audioState) {
-      AudioSessionState.listening => 'Listening... say "Next", "Back", "Tip", or "Timer"',
-      AudioSessionState.speaking => 'Speaking steps...',
-      AudioSessionState.pausedListeningForResume => 'Paused in background',
-      _ => state.isPaused ? 'Paused. Tap mic or say "Resume"' : 'Tap mic or speak commands',
-    };
-
-    return Column(
-      children: [
-        PulsingMic(
-          state: micState,
-          size: 54,
-          onTap: () {
-            context.read<CookingBloc>().add(const MicToggled());
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+        // Command Mic
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PulsingMic(
+              state: micState,
+              size: 48,
+              onTap: () {
+                context.read<CookingBloc>().add(const MicToggled());
+              },
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Command',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ],
+        ),
+        const SizedBox(width: AppSpacing.lg),
+        // Ask Chef Mic
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: () {
+                context.read<CookingBloc>().add(const AskChefMicToggled());
+              },
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: state.isChefListening
+                      ? AppColors.orange
+                      : Theme.of(context).colorScheme.surfaceContainerHigh,
+                  border: Border.all(
+                    color: state.isChefListening ? AppColors.orangeDark : AppColors.mist,
+                    width: 2,
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    '🧑‍🍳',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Ask Chef',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: state.isChefListening ? AppColors.orange : null,
+                  ),
+            ),
+          ],
+        ),
+        const SizedBox(width: AppSpacing.md),
+        // Keyboard typed toggle
+        IconButton(
+          icon: Icon(
+            _showChefInputField ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded,
+            color: _showChefInputField ? AppColors.orange : AppColors.inkSoft,
+          ),
+          tooltip: 'Type question to Chef',
+          onPressed: () {
+            setState(() {
+              _showChefInputField = !_showChefInputField;
+            });
           },
         ),
-        const SizedBox(height: 4),
-        Text(
-          hintText,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-          textAlign: TextAlign.center,
-        ),
       ],
+      ),
     );
   }
 

@@ -80,6 +80,23 @@ class _RecipeFilterBottomSheetState extends State<RecipeFilterBottomSheet> {
     }
   }
 
+  IconData _cuisineIcon(CuisineTag tag) {
+    switch (tag) {
+      case CuisineTag.southIndian:
+        return Icons.rice_bowl_rounded;
+      case CuisineTag.northIndian:
+        return Icons.dinner_dining_rounded;
+      case CuisineTag.chinese:
+        return Icons.ramen_dining_rounded;
+      case CuisineTag.continental:
+        return Icons.local_pizza_rounded;
+      case CuisineTag.snacks:
+        return Icons.bakery_dining_rounded;
+      case CuisineTag.any:
+        return Icons.public_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -251,7 +268,7 @@ class _RecipeFilterBottomSheetState extends State<RecipeFilterBottomSheet> {
                         children: CuisineTag.values.map((c) {
                           final selected = _cuisine == c;
                           return ChoiceChip(
-                            avatar: const Icon(Icons.ramen_dining_rounded, size: 14),
+                            avatar: Icon(_cuisineIcon(c), size: 14),
                             label: Text(c.displayName),
                             selected: selected,
                             selectedColor: AppColors.orange.withValues(alpha: 0.2),

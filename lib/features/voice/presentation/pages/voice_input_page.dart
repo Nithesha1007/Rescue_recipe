@@ -15,7 +15,14 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/voice_orb.dart';
 import '../../../ingredients/domain/entities/ingredient.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
+import '../../../ingredients/presentation/cubit/inventory_state.dart';
 import '../../../ingredients/presentation/widgets/ingredient_form_sheet.dart';
+import '../../../recipes/data/datasources/offline_recipe_source.dart';
+import '../../../recipes/domain/entities/diet_tag.dart';
+import '../../../recipes/domain/entities/ranked_recipe.dart';
+import '../../../recipes/domain/utils/rescue_first_ranker.dart';
+import '../../../recipes/presentation/pages/recipe_detail_page.dart';
+import '../../../settings/domain/entities/cuisine_tag.dart';
 import '../../../settings/domain/entities/user_preferences.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../domain/entities/extracted_ingredient.dart';
@@ -45,11 +52,13 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
     final isAutoAi = voiceLang == VoiceInputLanguage.auto;
     final bloc = context.watch<VoiceInputBloc>();
     final showFallbackChip = bloc.fallbackToLiveNotice;
+    final unsupportedNotice = bloc.unsupportedLocaleNotice;
 
-    const locales = [
-      ('en_IN', 'English (India)'),
-      ('ta_IN', 'Tamil (தமிழ்)'),
-      ('hi_IN', 'Hindi (हिंदी)'),
+    const availableOptions = [
+      (VoiceInputLanguage.auto, 'Auto (AI)', 'auto'),
+      (VoiceInputLanguage.english, 'English', 'en_IN'),
+      (VoiceInputLanguage.tamil, 'Tamil (தமிழ்)', 'ta_IN'),
+      (VoiceInputLanguage.hindi, 'Hindi (हिंदी)', 'hi_IN'),
     ];
 
     return Column(
@@ -78,6 +87,50 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
               ],
             ),
           ),
+        if (unsupportedNotice != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.amber.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: AppColors.amber.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.warning_amber_rounded, size: 14, color: AppColors.amber),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    unsupportedNotice,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.amber,
+                        ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(50, 24),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => openAppSettings(),
+                  child: Text(
+                    'Settings',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.orange,
+                          decoration: TextDecoration.underline,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
@@ -99,33 +152,30 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
           ),
         ),
         const SizedBox(height: 6),
-        if (!isAutoAi || showFallbackChip)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: locales.map((loc) {
-                final isSelected = _currentLocale == loc.$1;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: ChoiceChip(
-                    label: Text(loc.$2, style: AppTypography.chipLabel),
-                    selected: isSelected,
-                    selectedColor: AppColors.orange,
-                    onSelected: (val) {
-                      if (val) {
-                        setState(() => _currentLocale = loc.$1);
-                        context.read<VoiceInputBloc>().add(StartListening(
-                              localeId: loc.$1,
-                              isAutoMode: false,
-                            ));
-                      }
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          alignment: WrapAlignment.center,
+          children: availableOptions.map((opt) {
+            final isSelected = voiceLang == opt.$1;
+            return ChoiceChip(
+              label: Text(opt.$2, style: AppTypography.chipLabel),
+              selected: isSelected,
+              selectedColor: AppColors.orange,
+              onSelected: (val) {
+                if (val) {
+                  context.read<SettingsCubit>().updateVoiceInputLanguage(opt.$1);
+                  final isAuto = opt.$1 == VoiceInputLanguage.auto;
+                  setState(() => _currentLocale = opt.$3);
+                  bloc.add(StartListening(
+                    localeId: isAuto ? null : opt.$3,
+                    isAutoMode: isAuto,
+                  ));
+                }
+              },
+            );
+          }).toList(),
+        ),
       ],
     );
   }
@@ -171,6 +221,171 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
             ),
           ));
     }
+  }
+
+  /// Evaluates top instant recipe matches in Dart using currently confirmed items
+  List<RankedRecipe> _getInstantRecipes(List<ExtractedIngredient> items) {
+    if (items.isEmpty) return const [];
+
+    final inventoryState = context.read<InventoryCubit>().state;
+    final List<Ingredient> activeInventory = inventoryState is InventoryLoaded
+        ? inventoryState.items
+        : const [];
+
+    // Map extracted items into transient inventory objects
+    final transientItems = items.map((e) {
+      return Ingredient(
+        id: 'transient_${e.name}',
+        name: e.name,
+        quantity: e.quantity,
+        unit: e.unit,
+        expiryDate: e.resolvedExpiry ?? DateTime.now().add(const Duration(days: 3)),
+        addedAt: DateTime.now(),
+      );
+    }).toList();
+
+    // Combined inventory pool
+    final combinedInventory = [...activeInventory, ...transientItems];
+
+    DietTag diet = DietTag.vegan;
+    CuisineTag cuisine = CuisineTag.any;
+    try {
+      final prefs = context.read<SettingsCubit>().state.preferences;
+      diet = prefs.diet;
+      cuisine = prefs.cuisine;
+    } catch (_) {}
+
+    final ranked = RescueFirstRanker.rank(
+      recipes: OfflineRecipeSource.recipes,
+      inventory: combinedInventory,
+      dietPreference: diet,
+      cuisinePreference: cuisine,
+    );
+
+    return ranked.take(3).toList();
+  }
+
+  Widget _buildInstantRecipeStrip(
+      BuildContext context, List<ExtractedIngredient> items) {
+    final instantRecipes = _getInstantRecipes(items);
+    if (instantRecipes.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            const Icon(
+              Icons.outdoor_grill_rounded,
+              size: AppSizes.iconSm,
+              color: AppColors.orange,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                'You can cook now with these items',
+                style: context.text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: context.colors.onSurface,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: 105,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: instantRecipes.length,
+            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+            itemBuilder: (context, index) {
+              final ranked = instantRecipes[index];
+              final recipe = ranked.recipe;
+              return InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RecipeDetailPage(rankedRecipe: ranked),
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                child: Container(
+                  width: 200,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(
+                      color: AppColors.orange.withValues(alpha: 0.3),
+                      width: 0.5,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        recipe.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.schedule,
+                              size: 12, color: context.colors.onSurfaceVariant),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${recipe.minutes}m',
+                            style: context.text.labelSmall?.copyWith(
+                              color: context.colors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.lime.withValues(alpha: 0.2),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: Text(
+                                ranked.missingIngredients.isEmpty
+                                    ? 'Ready to cook'
+                                    : 'Missing ${ranked.missingIngredients.length}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.text.labelSmall?.copyWith(
+                                  color: AppColors.forest,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -513,6 +728,8 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
+          // Live instant recipes strip
+          _buildInstantRecipeStrip(context, state.items),
           const SizedBox(height: AppSpacing.lg),
           AppCard(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -567,7 +784,7 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
           ),
           const SizedBox(height: AppSpacing.xl),
           AppButton(
-            label: 'Add all to My Kitchen',
+            label: 'Save and see recipes',
             icon: Icons.check,
             variant: AppButtonVariant.filled,
             expand: true,
@@ -582,7 +799,7 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
           ),
           const SizedBox(height: AppSpacing.md),
           AppButton(
-            label: 'Discard and re-record',
+            label: 'Try again',
             icon: Icons.refresh,
             variant: AppButtonVariant.text,
             expand: true,

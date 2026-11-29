@@ -134,3 +134,17 @@ class ConfirmDeductionsAndFinish extends CookingEvent {
 class CookingExited extends CookingEvent {
   const CookingExited();
 }
+
+class AskChefQuerySubmitted extends CookingEvent {
+  final String query;
+
+  const AskChefQuerySubmitted(this.query);
+
+  @override
+  List<Object?> get props => [query];
+}
+
+class AskChefMicToggled extends CookingEvent {
+  const AskChefMicToggled();
+}
+
