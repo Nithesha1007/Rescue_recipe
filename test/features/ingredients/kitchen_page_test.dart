@@ -37,11 +37,11 @@ void main() {
     inventoryCubit.close();
   });
 
-  Widget buildKitchenApp() {
+  Widget buildKitchenApp({ThemeData? theme}) {
     return BlocProvider<InventoryCubit>.value(
       value: inventoryCubit,
       child: MaterialApp(
-        theme: AppTheme.light(),
+        theme: theme ?? AppTheme.light(),
         home: const KitchenPage(),
       ),
     );
@@ -98,15 +98,142 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tomato'), findsOneWidget);
-    expect(find.text('3 pieces'), findsOneWidget);
     expect(find.text('Spinach leaves from the garden'), findsOneWidget);
-    // Verify info (i) button opens disclaimer sheet
-    final infoBtn = find.byIcon(Icons.info_outline_rounded);
-    expect(infoBtn, findsOneWidget);
-    await tester.tap(infoBtn);
+
+    // Verify filter button opens bottom sheet with disclaimer
+    final filterBtn = find.byIcon(Icons.tune_rounded);
+    expect(filterBtn, findsOneWidget);
+    await tester.tap(filterBtn);
     await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.expiryDisclaimer), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Search field uses single Material with StadiumBorder and no extra background rectangle',
+      (tester) async {
+    final now = DateTime.now();
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '1',
+        name: 'tomato',
+        quantity: 1,
+        unit: 'pcs',
+        addedAt: now,
+      ),
+    );
+
+    await tester.pumpWidget(buildKitchenApp());
+    await tester.pumpAndSettle();
+
+    // Verify search field exists
+    final searchField = find.byType(TextField);
+    expect(searchField, findsOneWidget);
+
+    // Verify parent of search TextField is Material with StadiumBorder
+    final materialFinder = find.ancestor(
+      of: searchField,
+      matching: find.byWidgetPredicate(
+        (w) => w is Material && w.shape is StadiumBorder,
+      ),
+    );
+    expect(materialFinder, findsOneWidget);
+  });
+
+  testWidgets(
+      'Combines zone, category, and search filters correctly',
+      (tester) async {
+    final now = DateTime.now();
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '1',
+        name: 'tomato',
+        quantity: 3,
+        unit: 'pieces',
+        storage: StorageLocation.fridge,
+        expiryDate: now.add(const Duration(days: 2)),
+        addedAt: now,
+      ),
+    );
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '2',
+        name: 'apple',
+        quantity: 4,
+        unit: 'pieces',
+        storage: StorageLocation.pantry,
+        expiryDate: now.add(const Duration(days: 4)),
+        addedAt: now,
+      ),
+    );
+
+    await tester.pumpWidget(buildKitchenApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tomato'), findsOneWidget);
+    expect(find.text('Apple'), findsOneWidget);
+
+    // Filter by Pantry zone chip
+    await tester.tap(find.text('Pantry (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Apple'), findsOneWidget);
+    expect(find.text('Tomato'), findsNothing);
+
+    // Search for non-existent item
+    await tester.enterText(find.byType(TextField), 'banana');
+    await tester.pumpAndSettle();
+
+    expect(find.text('No ingredients match current filters.'), findsOneWidget);
+  });
+
+  testWidgets('Renders KitchenPage in dark mode without throwing', (tester) async {
+    await tester.pumpWidget(buildKitchenApp(theme: AppTheme.dark()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Kitchen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Grid view layout and Expiry timeline tab tests', (tester) async {
+    final now = DateTime.now();
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '1',
+        name: 'tomato',
+        quantity: 3,
+        unit: 'pieces',
+        storage: StorageLocation.fridge,
+        expiryDate: now.add(const Duration(days: 1)),
+        addedAt: now,
+      ),
+    );
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '2',
+        name: 'salt',
+        storage: StorageLocation.pantry,
+        addedAt: now,
+      ),
+    );
+
+    await tester.pumpWidget(buildKitchenApp());
+    await tester.pumpAndSettle();
+
+    // Toggle grid view
+    await tester.tap(find.byTooltip('Grid view'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GridView), findsOneWidget);
+
+    // Switch to Expiry view
+    await tester.tap(find.text('Expiry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Use-first list (jump to Rescue Plan)'), findsOneWidget);
+    expect(find.text('Tomorrow (1) • Needs cooking tomorrow'), findsOneWidget);
+    expect(find.text('No date (1) • Shelf life unspecified'), findsOneWidget);
+    expect(find.text('Set date'), findsOneWidget);
   });
 }

@@ -75,17 +75,44 @@ class DishArt extends StatelessWidget {
             Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final emoji in emojis)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(
-                          emoji,
-                          style: AppTypography.artEmoji,
-                        ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final emoji in emojis)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              emoji,
+                              style: const TextStyle(fontSize: 38),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_getDishTypeIcon(recipe), size: 14, color: AppColors.white),
+                          const SizedBox(width: 4),
+                          Text(
+                            recipe.cuisine ?? 'Rescue Dish',
+                            style: AppTypography.cardMicro.copyWith(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -128,5 +155,19 @@ class DishArt extends StatelessWidget {
       result.add('🍲');
     }
     return result;
+  }
+
+  IconData _getDishTypeIcon(Recipe recipe) {
+    final title = recipe.title.toLowerCase();
+    if (title.contains('soup') || title.contains('curry') || title.contains('dal') || title.contains('stew')) {
+      return Icons.soup_kitchen_rounded;
+    }
+    if (title.contains('fry') || title.contains('scramble') || title.contains('hash') || title.contains('pan')) {
+      return Icons.outdoor_grill_rounded;
+    }
+    if (title.contains('rice') || title.contains('bowl') || title.contains('salad')) {
+      return Icons.rice_bowl_rounded;
+    }
+    return Icons.restaurant_rounded;
   }
 }

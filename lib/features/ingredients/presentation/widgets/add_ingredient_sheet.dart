@@ -400,40 +400,38 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
 
                     const SizedBox(height: AppSpacing.sm),
 
-                    // Selected Category Items Grid
-                    SizedBox(
-                      height: 88,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: categoryItems.length,
-                        itemBuilder: (context, index) {
-                          final item = categoryItems[index];
-                          final itemEmoji = IngredientEmoji.get(item);
-                          final isSelected = currentName.toLowerCase() == item.toLowerCase();
-                          return GestureDetector(
-                            onTap: () => _selectIngredient(item),
-                            child: Container(
-                              width: 80,
-                              margin: const EdgeInsets.only(right: AppSpacing.sm, top: 2, bottom: 2),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.orange.withValues(alpha: 0.15)
-                                    : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                    // Selected Category Items: 4-column emoji grid that WRAPS (no horizontal cut-off tiles)
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final itemWidth = (constraints.maxWidth - (AppSpacing.xs * 3)) / 4;
+                        return Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: categoryItems.map((item) {
+                            final itemEmoji = IngredientEmoji.get(item);
+                            final isSelected = currentName.toLowerCase() == item.toLowerCase();
+                            return SizedBox(
+                              width: itemWidth,
+                              child: InkWell(
+                                onTap: () => _selectIngredient(item),
                                 borderRadius: BorderRadius.circular(AppRadius.md),
-                                border: Border.all(
-                                  color: isSelected ? AppColors.orange : tokens.hairline,
-                                  width: isSelected ? 1.5 : 1,
-                                ),
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(AppSpacing.xs),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: 2),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppColors.orange.withValues(alpha: 0.15)
+                                        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                    borderRadius: BorderRadius.circular(AppRadius.md),
+                                    border: Border.all(
+                                      color: isSelected ? AppColors.orange : tokens.hairline,
+                                      width: isSelected ? 1.5 : 1,
+                                    ),
+                                  ),
                                   child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(itemEmoji, style: AppTypography.largeEmoji),
-                                      const SizedBox(height: 4),
+                                      Text(itemEmoji, style: AppTypography.artEmoji),
+                                      const SizedBox(height: 2),
                                       Text(
                                         item,
                                         style: AppTypography.cardMicro,
@@ -445,10 +443,10 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            );
+                          }).toList(),
+                        );
+                      },
                     ),
 
                     const SizedBox(height: AppSpacing.lg),
@@ -490,27 +488,23 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: _unitChips.map((u) {
-                            final isSel = _selectedUnit == u;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: AppSpacing.xs),
-                              child: ChoiceChip(
-                                label: Text(u),
-                                selected: isSel,
-                                selectedColor: AppColors.orange,
-                                side: BorderSide(color: isSel ? AppColors.orange : tokens.hairline),
-                                labelStyle: TextStyle(
-                                  color: isSel ? AppColors.white : theme.colorScheme.onSurface,
-                                  fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                ),
-                                onSelected: (_) => setState(() => _selectedUnit = u),
-                              ),
-                            );
-                          }).toList(),
-                        ),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: _unitChips.map((u) {
+                          final isSel = _selectedUnit == u;
+                          return ChoiceChip(
+                            label: Text(u),
+                            selected: isSel,
+                            selectedColor: AppColors.orange,
+                            side: BorderSide(color: isSel ? AppColors.orange : tokens.hairline),
+                            labelStyle: TextStyle(
+                              color: isSel ? AppColors.white : theme.colorScheme.onSurface,
+                              fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                            ),
+                            onSelected: (_) => setState(() => _selectedUnit = u),
+                          );
+                        }).toList(),
                       ),
                     ],
 
@@ -524,21 +518,25 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         ActionChip(
+                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
                           label: const Text('Today'),
                           side: BorderSide(color: tokens.hairline),
                           onPressed: () => setState(() => _selectedExpiryDate = DateTime.now()),
                         ),
                         ActionChip(
+                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
                           label: const Text('Tomorrow'),
                           side: BorderSide(color: tokens.hairline),
                           onPressed: () => setState(() => _selectedExpiryDate = DateTime.now().add(const Duration(days: 1))),
                         ),
                         ActionChip(
+                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
                           label: const Text('+3 days'),
                           side: BorderSide(color: tokens.hairline),
                           onPressed: () => setState(() => _selectedExpiryDate = DateTime.now().add(const Duration(days: 3))),
                         ),
                         ActionChip(
+                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
                           label: const Text('+1 week'),
                           side: BorderSide(color: tokens.hairline),
                           onPressed: () => setState(() => _selectedExpiryDate = DateTime.now().add(const Duration(days: 7))),

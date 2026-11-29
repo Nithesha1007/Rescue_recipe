@@ -37,42 +37,47 @@ class RescueMissionHeroCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Stack(
-            children: [
-              RecipeImage(
-                recipe: recipe,
-                photoUrl: photoUrl,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(AppRadius.lg),
-                  topRight: Radius.circular(AppRadius.lg),
-                ),
-              ),
-              Positioned(
-                top: AppSpacing.sm,
-                left: AppSpacing.sm,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.orange,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.bolt_rounded, size: 14, color: AppColors.white),
-                      SizedBox(width: 4),
-                      Text(
-                        "Today's Rescue Mission",
-                        style: AppTypography.badgeTiny,
-                      ),
-                    ],
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 220),
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                RecipeImage(
+                  recipe: recipe,
+                  photoUrl: photoUrl,
+                  height: 180,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(AppRadius.lg),
+                    topRight: Radius.circular(AppRadius.lg),
                   ),
                 ),
-              ),
-            ],
+                Positioned(
+                  top: AppSpacing.sm,
+                  left: AppSpacing.sm,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.orange,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.bolt_rounded, size: 14, color: AppColors.white),
+                        SizedBox(width: 4),
+                        Text(
+                          "Today's Rescue Mission",
+                          style: AppTypography.badgeTiny,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

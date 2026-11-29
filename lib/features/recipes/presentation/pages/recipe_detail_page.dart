@@ -7,7 +7,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
-import '../../../../core/widgets/responsive_builder.dart';
 import '../../../cooking/presentation/pages/cooking_page.dart';
 import '../../../cooking/presentation/widgets/language_chip_switcher.dart';
 import '../../../settings/domain/entities/user_preferences.dart';
@@ -36,19 +35,21 @@ class RecipeDetailPage extends StatefulWidget {
   State<RecipeDetailPage> createState() => _RecipeDetailPageState();
 }
 
-class _RecipeDetailPageState extends State<RecipeDetailPage> {
+class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerProviderStateMixin {
   late int _targetServings;
   late Recipe _currentRecipe;
   String? _photoUrl;
   bool _isSaved = false;
   GuideLanguage _selectedLanguage = GuideLanguage.english;
   bool _isTranslating = false;
+  late final TabController _tabController;
 
   String? _photoCredit;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
     _targetServings = widget.rankedRecipe.recipe.servings > 0
         ? widget.rankedRecipe.recipe.servings
         : 2;
@@ -56,6 +57,12 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
     _checkSavedStatus();
     _resolveImage();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   void _checkSavedStatus() {
@@ -142,212 +149,380 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     final text = theme.textTheme;
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 240,
-            pinned: true,
-            leading: IconButton(
-              icon: const CircleAvatar(
-                backgroundColor: AppColors.black45,
-                child: Icon(Icons.arrow_back, color: AppColors.white, size: 20),
-              ),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            actions: [
-              IconButton(
-                icon: CircleAvatar(
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) {
+          return [
+            SliverAppBar(
+              expandedHeight: 220,
+              pinned: true,
+              leading: IconButton(
+                icon: const CircleAvatar(
                   backgroundColor: AppColors.black45,
-                  child: Icon(
-                    _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                    color: _isSaved ? AppColors.orange : AppColors.white,
-                    size: 20,
-                  ),
+                  child: Icon(Icons.arrow_back, color: AppColors.white, size: 20),
                 ),
-                tooltip: _isSaved ? 'Remove from saved' : 'Save recipe',
-                onPressed: _toggleBookmark,
+                onPressed: () => Navigator.of(context).pop(),
               ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: RecipeImage(
-                recipe: _currentRecipe,
-                photoUrl: _photoUrl,
-                borderRadius: BorderRadius.zero,
+              actions: [
+                IconButton(
+                  icon: CircleAvatar(
+                    backgroundColor: AppColors.black45,
+                    child: Icon(
+                      _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                      color: _isSaved ? AppColors.orange : AppColors.white,
+                      size: 20,
+                    ),
+                  ),
+                  tooltip: _isSaved ? 'Remove from saved' : 'Save recipe',
+                  onPressed: _toggleBookmark,
+                ),
+              ],
+              flexibleSpace: FlexibleSpaceBar(
+                title: innerBoxIsScrolled
+                    ? Text(
+                        _currentRecipe.title,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : null,
+                background: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RecipeImage(
+                      recipe: _currentRecipe,
+                      photoUrl: _photoUrl,
+                      borderRadius: BorderRadius.zero,
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.38),
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.54),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _currentRecipe.title,
+                      style: text.headlineSmall?.copyWith(
+                        fontFamily: AppTypography.headingFont,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.rankedRecipe.reason,
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    // 2. Compact facts strip in ONE row of 4 small items
+                    _buildPillFactsRow(context),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                ),
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _StickyTabBarDelegate(
+                TabBar(
+                  controller: _tabController,
+                  indicatorColor: AppColors.orange,
+                  labelColor: AppColors.orange,
+                  unselectedLabelColor: AppColors.inkSoft,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                  tabs: const [
+                    Tab(text: 'Overview'),
+                    Tab(text: 'Ingredients'),
+                    Tab(text: 'Steps'),
+                  ],
+                ),
+                backgroundColor: theme.scaffoldBackgroundColor,
+              ),
+            ),
+          ];
+        },
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildOverviewTab(context),
+            _buildIngredientsTab(context),
+            _buildStepsTab(context),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          border: Border(top: BorderSide(color: context.tokens.hairline)),
+        ),
+        child: SafeArea(
+          child: AppButton(
+            label: 'Start cooking',
+            icon: Icons.play_arrow_rounded,
+            variant: AppButtonVariant.filled,
+            expand: true,
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CookingPage(recipe: _currentRecipe),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverviewTab(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        // Servings Scaler
+        _buildServingsScaler(context),
+        const SizedBox(height: AppSpacing.md),
+
+        // Language Switcher Chips
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: [
+            Text('Language: ', style: text.labelSmall),
+            LanguageChipSwitcher(
+              selectedLanguage: _selectedLanguage,
+              onLanguageSelected: (lang) async {
+                if (lang == _selectedLanguage || _isTranslating) return;
+                setState(() {
+                  _selectedLanguage = lang;
+                  _isTranslating = true;
+                });
+
+                if (lang == GuideLanguage.english) {
+                  setState(() {
+                    _currentRecipe = ServingsScaler.scaleRecipe(
+                      widget.rankedRecipe.recipe,
+                      _targetServings,
+                    );
+                    _isTranslating = false;
+                  });
+                } else if (sl.isRegistered<TranslateRecipeContent>()) {
+                  final translator = sl<TranslateRecipeContent>();
+                  final translated = await translator.execute(
+                    recipe: widget.rankedRecipe.recipe,
+                    targetLanguage: lang,
+                  );
+                  if (mounted) {
+                    setState(() {
+                      _currentRecipe = ServingsScaler.scaleRecipe(
+                        translated,
+                        _targetServings,
+                      );
+                      _isTranslating = false;
+                    });
+                  }
+                } else {
+                  setState(() => _isTranslating = false);
+                }
+              },
+            ),
+            if (_isTranslating)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Rescue Breakdown (Expand tile collapsed by default)
+        ExpansionTile(
+          shape: Border.all(color: Colors.transparent),
+          collapsedShape: Border.all(color: Colors.transparent),
+          tilePadding: EdgeInsets.zero,
+          title: Text(
+            'Why this recipe (Rescue breakdown)',
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          children: [
+            _buildRescueBreakdown(context),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        // Chef's Tips
+        if (_currentRecipe.tips.isNotEmpty) ...[
+          _buildTipsCard(context),
+          const SizedBox(height: AppSpacing.md),
+        ],
+
+        // Video Help Button
+        OutlinedButton.icon(
+          icon: const Icon(Icons.play_circle_outline_rounded, color: AppColors.critical),
+          label: const Text('Watch video (Opens YouTube)'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(44),
+            side: BorderSide(color: scheme.outlineVariant),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+          ),
+          onPressed: () {
+            final query = VideoCookingHelper.buildDishVideoQuery(
+              dishTitle: _currentRecipe.title,
+              customQuery: _currentRecipe.videoSearchQuery,
+              guideLanguage: _selectedLanguage,
+            );
+            VideoCookingHelper.launchYouTubeSearch(query);
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+
+        // Photo credit
+        if (_photoCredit != null || _photoUrl != null)
+          Center(
+            child: Text(
+              _photoCredit ?? 'Photos from Wikipedia under CC-BY-SA',
+              style: text.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: SafeArea(
-              top: false,
-              child: ContentContainer(
-                vertical: AppSpacing.md,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+        const SizedBox(height: AppSpacing.md),
+        const ExpiryDisclaimer(),
+        const SizedBox(height: AppSpacing.xxl),
+      ],
+    );
+  }
+
+  Widget _buildIngredientsTab(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final ingredients = _currentRecipe.ingredients;
+    final missing = widget.rankedRecipe.missingIngredients;
+    final missingNames = missing.map((i) => i.name.toLowerCase()).toSet();
+    final needMoreNames = widget.rankedRecipe.needMoreIngredients.map((i) => i.name.toLowerCase()).toSet();
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        if (missing.isNotEmpty) ...[
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
+                  label: const Text('Add missing', maxLines: 1),
+                  onPressed: () {
+                    final shoppingCubit = context.read<ShoppingCubit>();
+                    for (final m in missing) {
+                      shoppingCubit.addItem(
+                        name: m.name,
+                        quantity: m.quantity,
+                        unit: m.unit,
+                        sourceRecipeTitle: _currentRecipe.title,
+                      );
+                    }
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Added ${missing.length} missing items to shopping list!')),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.copy_rounded, size: 16),
+                  label: const Text('Copy missing', maxLines: 1),
+                  onPressed: _copyMissingItems,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        Text(
+          'Ingredients (${ingredients.length})',
+          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        for (final ing in ingredients) ...[
+          _IngredientRow(
+            ingredient: ing,
+            isMissing: missingNames.contains(ing.name.toLowerCase()),
+            isNeedMore: needMoreNames.contains(ing.name.toLowerCase()),
+          ),
+          // Substitutions ONLY for missing items right under that item
+          if (missingNames.contains(ing.name.toLowerCase())) ...[
+            for (final sub in _currentRecipe.substitutions.where(
+              (s) => s.missingIngredient.toLowerCase() == ing.name.toLowerCase(),
+            ))
+              Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.md, bottom: AppSpacing.xs),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppColors.orange.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: AppColors.orange.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
                     children: [
-                      // Title only once here (never in app bar)
-                      Text(
-                        _currentRecipe.title,
-                        style: text.headlineSmall?.copyWith(
-                          fontFamily: AppTypography.headingFont,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
+                      const Icon(Icons.swap_horiz_rounded, size: 16, color: AppColors.orange),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Substitute: ${sub.substitute} (${sub.note})',
+                          style: text.bodySmall?.copyWith(color: AppColors.orangeDark),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        widget.rankedRecipe.reason,
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-
-                      // Language Switcher Chips
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          Text('Language: ', style: text.labelSmall),
-                          LanguageChipSwitcher(
-                            selectedLanguage: _selectedLanguage,
-                            onLanguageSelected: (lang) async {
-                              if (lang == _selectedLanguage || _isTranslating) return;
-                              setState(() {
-                                _selectedLanguage = lang;
-                                _isTranslating = true;
-                              });
-
-                              if (lang == GuideLanguage.english) {
-                                setState(() {
-                                  _currentRecipe = ServingsScaler.scaleRecipe(
-                                    widget.rankedRecipe.recipe,
-                                    _targetServings,
-                                  );
-                                  _isTranslating = false;
-                                });
-                              } else if (sl.isRegistered<TranslateRecipeContent>()) {
-                                final translator = sl<TranslateRecipeContent>();
-                                final translated = await translator.execute(
-                                  recipe: widget.rankedRecipe.recipe,
-                                  targetLanguage: lang,
-                                );
-                                if (mounted) {
-                                  setState(() {
-                                    _currentRecipe = ServingsScaler.scaleRecipe(
-                                      translated,
-                                      _targetServings,
-                                    );
-                                    _isTranslating = false;
-                                  });
-                                }
-                              } else {
-                                setState(() => _isTranslating = false);
-                              }
-                            },
-                          ),
-                          if (_isTranslating)
-                            const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Pill Facts: 4 equal tiles (time, servings, difficulty, cuisine)
-                      _buildPillFactsRow(context),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // Servings Scaler
-                      _buildServingsScaler(context),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // Cooking Tips Card (if any)
-                      if (_currentRecipe.tips.isNotEmpty) ...[
-                        _buildTipsCard(context),
-                        const SizedBox(height: AppSpacing.lg),
-                      ],
-
-                      // Rescue Breakdown Section
-                      _buildRescueBreakdown(context),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // Ingredients Section with Copy Missing Button
-                      _buildIngredientsSection(context),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // Substitutions (Only for missing ingredients)
-                      _buildSubstitutionsSection(context),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // Steps Section with per-step tip chips
-                      _buildStepsSection(context),
-                      const SizedBox(height: AppSpacing.xl),
-
-                       // Large orange Start Cooking Button
-                      AppButton(
-                        label: 'Start cooking',
-                        icon: Icons.play_arrow,
-                        variant: AppButtonVariant.filled,
-                        expand: true,
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => CookingPage(recipe: _currentRecipe),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-
-                      // Video Help Button
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.play_circle_outline_rounded, color: AppColors.critical),
-                        label: const Text('Watch video (Opens YouTube)'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(44),
-                          side: BorderSide(color: scheme.outlineVariant),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                        ),
-                        onPressed: () {
-                          final query = VideoCookingHelper.buildDishVideoQuery(
-                            dishTitle: _currentRecipe.title,
-                            customQuery: _currentRecipe.videoSearchQuery,
-                            guideLanguage: _selectedLanguage,
-                          );
-                          VideoCookingHelper.launchYouTubeSearch(query);
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // Photo credit
-                      if (_photoCredit != null || _photoUrl != null)
-                        Center(
-                          child: Text(
-                            _photoCredit ?? 'Photos from Wikipedia under CC-BY-SA',
-                            style: text.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: AppSpacing.md),
-                      const ExpiryDisclaimer(),
-                      const SizedBox(height: AppSpacing.xxl),
                     ],
                   ),
                 ),
               ),
-            ),
-          ),
+          ],
+          const SizedBox(height: AppSpacing.xs),
         ],
-      ),
+        const SizedBox(height: AppSpacing.xxl),
+      ],
+    );
+  }
+
+  Widget _buildStepsTab(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        _buildStepsSection(context),
+        const SizedBox(height: AppSpacing.xxl),
+      ],
     );
   }
 
@@ -597,116 +772,6 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     );
   }
 
-  Widget _buildIngredientsSection(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final ingredients = _currentRecipe.ingredients;
-    final missing = widget.rankedRecipe.missingIngredients;
-
-    final missingNames = missing.map((i) => i.name.toLowerCase()).toSet();
-    final needMoreNames = widget.rankedRecipe.needMoreIngredients.map((i) => i.name.toLowerCase()).toSet();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: [
-            Text(
-              'Ingredients (${ingredients.length})',
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            if (missing.isNotEmpty) ...[
-              TextButton.icon(
-                icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
-                label: const Text('Add to shopping list'),
-                onPressed: () {
-                  final shoppingCubit = context.read<ShoppingCubit>();
-                  for (final m in missing) {
-                    shoppingCubit.addItem(
-                      name: m.name,
-                      quantity: m.quantity,
-                      unit: m.unit,
-                      sourceRecipeTitle: _currentRecipe.title,
-                    );
-                  }
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Added ${missing.length} missing items to shopping list!')),
-                  );
-                },
-              ),
-              TextButton.icon(
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                label: const Text('Copy missing'),
-                onPressed: _copyMissingItems,
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        for (final ing in ingredients) ...[
-          _IngredientRow(
-            ingredient: ing,
-            isMissing: missingNames.contains(ing.name.toLowerCase()),
-            isNeedMore: needMoreNames.contains(ing.name.toLowerCase()),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSubstitutionsSection(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final missingNames = widget.rankedRecipe.missingIngredients.map((i) => i.name.toLowerCase()).toSet();
-
-    // Substitutions appear ONLY for missing ingredients
-    final relevantSubs = _currentRecipe.substitutions.where(
-      (s) => missingNames.contains(s.missingIngredient.toLowerCase()),
-    ).toList();
-
-    if (relevantSubs.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Missing Item Substitutions',
-          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        for (final s in relevantSubs) ...[
-          AppCard(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.swap_horiz_rounded, color: AppColors.orange),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Replace "${s.missingIngredient}" with "${s.substitute}"',
-                        style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(s.note, style: text.bodySmall),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-        ],
-      ],
-    );
-  }
-
   Widget _buildStepsSection(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final steps = _currentRecipe.steps;
@@ -809,10 +874,25 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
                 if (steps[i].tip != null && steps[i].tip!.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  Chip(
-                    avatar: const Icon(Icons.lightbulb_outline_rounded, size: 14),
-                    label: Text(steps[i].tip!, style: text.labelSmall),
-                    backgroundColor: AppColors.limeSoft,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                    decoration: BoxDecoration(
+                      color: AppColors.limeSoft,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.lightbulb_outline_rounded, size: 16, color: AppColors.orangeDark),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            steps[i].tip!,
+                            style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -940,5 +1020,31 @@ class _ScoreProgressBar extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
+  _StickyTabBarDelegate(this.tabBar, {required this.backgroundColor});
+
+  final TabBar tabBar;
+  final Color backgroundColor;
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: backgroundColor,
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_StickyTabBarDelegate oldDelegate) {
+    return tabBar != oldDelegate.tabBar || backgroundColor != oldDelegate.backgroundColor;
   }
 }

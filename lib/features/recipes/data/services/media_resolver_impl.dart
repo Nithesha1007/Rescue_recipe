@@ -44,62 +44,78 @@ class MediaResolverImpl implements MediaResolver {
         : _cleanTitle(recipeTitle);
 
     final cacheKey = 'recipe_${cleanQuery.toLowerCase()}';
+    DebugLogger.general('[MediaResolver] Resolving: title="$recipeTitle", query="$cleanQuery", imageQuery="$imageQuery"');
 
     // 1. Check Cache
     final cached = _getFromCache(cacheKey);
     if (cached != null) {
-      if (cached.url.isEmpty) return null; // Cached negative
+      if (cached.url.isEmpty) {
+        DebugLogger.general('[MediaResolver] Cache hit (negative) for "$cleanQuery"');
+        return null;
+      }
+      DebugLogger.general('[MediaResolver] Cache hit: ${cached.url} (source: ${cached.sourceType})');
       return cached;
     }
 
     // 2. Pexels API
     if (_config.hasPexelsKey) {
       try {
+        DebugLogger.general('[MediaResolver] Querying Pexels for "$cleanQuery dish"...');
         final pexelsResult = await _searchPexels('$cleanQuery dish');
         if (pexelsResult != null) {
+          DebugLogger.general('[MediaResolver] Pexels success: ${pexelsResult.url}');
           _saveToCache(cacheKey, pexelsResult);
           return pexelsResult;
         }
       } catch (e) {
-        DebugLogger.general('Pexels error: $e');
+        DebugLogger.general('[MediaResolver] Pexels error: $e');
       }
+    } else {
+      DebugLogger.general('[MediaResolver] Skipping Pexels (no PEXELS_API_KEY configured)');
     }
 
     // 3. TheMealDB API
     try {
+      DebugLogger.general('[MediaResolver] Querying TheMealDB for "$cleanQuery"...');
       final mealDbResult = await _searchTheMealDb(cleanQuery);
       if (mealDbResult != null) {
+        DebugLogger.general('[MediaResolver] TheMealDB success: ${mealDbResult.url}');
         _saveToCache(cacheKey, mealDbResult);
         return mealDbResult;
       }
     } catch (e) {
-      DebugLogger.general('TheMealDB error: $e');
+      DebugLogger.general('[MediaResolver] TheMealDB error: $e');
     }
 
     // 4. Wikipedia REST Summary API with Food Keyword Gate
     try {
+      DebugLogger.general('[MediaResolver] Querying Wikipedia REST for "$cleanQuery"...');
       final wikiResult = await _searchWikipedia(cleanQuery);
       if (wikiResult != null) {
+        DebugLogger.general('[MediaResolver] Wikipedia success: ${wikiResult.url}');
         _saveToCache(cacheKey, wikiResult);
         return wikiResult;
       }
     } catch (e) {
-      DebugLogger.general('Wikipedia error: $e');
+      DebugLogger.general('[MediaResolver] Wikipedia error: $e');
     }
 
     // 5. AI Illustration (Optional, off by default)
     if (allowAiIllustration && _config.hasGeminiKey) {
       try {
+        DebugLogger.general('[MediaResolver] Querying AI illustration for "$cleanQuery"...');
         final aiResult = await _generateAiIllustration(cleanQuery);
         if (aiResult != null) {
+          DebugLogger.general('[MediaResolver] AI illustration success: ${aiResult.url}');
           _saveToCache(cacheKey, aiResult);
           return aiResult;
         }
       } catch (e) {
-        DebugLogger.general('AI Illustration error: $e');
+        DebugLogger.general('[MediaResolver] AI Illustration error: $e');
       }
     }
 
+    DebugLogger.general('[MediaResolver] No real photo found across all sources for "$cleanQuery". Falling back to DishArt.');
     // Cache negative hit for 30 days
     _saveNegativeCache(cacheKey);
     return null;

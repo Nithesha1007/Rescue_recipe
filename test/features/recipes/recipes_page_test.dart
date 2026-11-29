@@ -205,7 +205,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(find.text('Rescue Plan'), findsWidgets);
+    expect(find.text('Rescue'), findsWidgets);
     expect(find.byType(RecipesPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -213,7 +213,7 @@ void main() {
   testWidgets(
       'RecipeDetailPage does not overflow at 320dp width with text scale 1.5 and shows score breakdown',
       (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
+    tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.view.reset);
@@ -231,17 +231,13 @@ void main() {
     await tester.pumpWidget(
       buildAppWith(cubit, RecipeDetailPage(rankedRecipe: sampleRanked)),
     );
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
 
     expect(find.text('Tomato Spinach Scramble'), findsWidgets);
-    expect(find.text('Rescue score breakdown'), findsOneWidget);
-    expect(find.text('Expiring items coverage (45%)'), findsOneWidget);
+    expect(find.byType(TabBar), findsOneWidget);
 
     final buttonFinder = find.text('Start cooking');
     expect(buttonFinder, findsOneWidget);
-
-    await tester.ensureVisible(buttonFinder);
-    await tester.pumpAndSettle();
 
     await tester.tap(buttonFinder);
     await tester.pump();

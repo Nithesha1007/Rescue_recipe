@@ -34,6 +34,14 @@ class ValidationFailure extends Failure {
   const ValidationFailure([super.message = 'Some details are invalid.']);
 }
 
+class AuthFailure extends Failure {
+  const AuthFailure([super.message = 'Authentication failed. Please check your API key.']);
+}
+
+class RateLimitFailure extends Failure {
+  const RateLimitFailure([super.message = 'Rate limit reached. Please wait a moment.']);
+}
+
 class UnexpectedFailure extends Failure {
   const UnexpectedFailure([super.message = 'Something went wrong.']);
 }

@@ -135,6 +135,15 @@ abstract final class IngredientVocabulary {
     'elamichai': 'lemon',
     'nimbu': 'lemon',
     'lime': 'lime',
+    'apple': 'apple',
+    'apples': 'apple',
+    'banana': 'banana',
+    'bananas': 'banana',
+    'orange': 'orange',
+    'oranges': 'orange',
+    'mango': 'mango',
+    'mangoes': 'mango',
+    'papaya': 'papaya',
 
     // Grains, Pasta & Flours
     'rice': 'rice',

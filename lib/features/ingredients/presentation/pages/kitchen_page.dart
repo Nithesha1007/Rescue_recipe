@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/domain/expiry_priority.dart';
-import '../../../../core/domain/ingredient_emoji.dart';
 import '../../../../core/domain/ingredient_vocabulary.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -12,8 +11,6 @@ import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../../core/widgets/freshness_ring.dart';
 import '../../../../core/widgets/loading_skeleton.dart';
-import '../../../../core/widgets/priority_chip.dart';
-import '../../../../core/widgets/responsive_builder.dart';
 import '../../../recipes/domain/services/media_resolver.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_cubit.dart';
 import '../../../shell/presentation/cubit/navigation_cubit.dart';
@@ -28,7 +25,7 @@ import '../widgets/add_ingredient_sheet.dart';
 import '../widgets/ingredient_details_sheet.dart';
 import '../widgets/ingredient_form_sheet.dart';
 
-enum KitchenSort { expiringFirst, recentlyAdded, category }
+enum KitchenSort { expiringFirst, recentlyAdded, category, nameAtoZ }
 enum KitchenViewMode { inventory, expiry }
 
 class KitchenPage extends StatefulWidget {
@@ -44,18 +41,19 @@ class _KitchenPageState extends State<KitchenPage> {
   String? _selectedCategory; // null = all
   KitchenSort _sortOrder = KitchenSort.expiringFirst;
   String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
   bool _isGridMode = false;
 
   final Map<String, String?> _ingredientPhotoCache = {};
 
   static const List<({String key, String displayName, String emoji})> _categoryTabs = [
     (key: 'All', displayName: 'All', emoji: '🍽️'),
-    (key: 'vegetables', displayName: 'Veg', emoji: '🥦'),
+    (key: 'vegetables', displayName: 'Vegetables', emoji: '🥦'),
     (key: 'fruits', displayName: 'Fruits', emoji: '🍎'),
-    (key: 'dairyEggs', displayName: 'Dairy', emoji: '🥛'),
-    (key: 'meatFish', displayName: 'Meat', emoji: '🍗'),
-    (key: 'grainsPulses', displayName: 'Grains', emoji: '🌾'),
-    (key: 'spicesStaples', displayName: 'Spices', emoji: '🧂'),
+    (key: 'dairyEggs', displayName: 'Dairy & Eggs', emoji: '🥛'),
+    (key: 'meatFish', displayName: 'Meat & Fish', emoji: '🍗'),
+    (key: 'grainsPulses', displayName: 'Grains & Pulses', emoji: '🌾'),
+    (key: 'spicesStaples', displayName: 'Spices & Staples', emoji: '🧂'),
   ];
 
   @override
@@ -65,6 +63,12 @@ class _KitchenPageState extends State<KitchenPage> {
     if (cubit.state is InventoryInitial) {
       cubit.loadIngredients();
     }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _openAddSheet() {
@@ -94,48 +98,285 @@ class _KitchenPageState extends State<KitchenPage> {
     );
   }
 
-  void _showInfoSheet() {
+  void _showSortSheet(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = context.text;
+
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+      builder: (sheetCtx) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
         decoration: BoxDecoration(
-          color: Theme.of(ctx).colorScheme.surface,
+          color: theme.colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         ),
         child: SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Sort ingredients', style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(sheetCtx),
+                  ),
+                ],
+              ),
+              const Divider(),
+              _buildSortRadioRow(
+                title: 'Expiring first',
+                icon: Icons.hourglass_bottom_rounded,
+                sort: KitchenSort.expiringFirst,
+                sheetCtx: sheetCtx,
+              ),
+              _buildSortRadioRow(
+                title: 'Recently added',
+                icon: Icons.history_rounded,
+                sort: KitchenSort.recentlyAdded,
+                sheetCtx: sheetCtx,
+              ),
+              _buildSortRadioRow(
+                title: 'By category',
+                icon: Icons.category_outlined,
+                sort: KitchenSort.category,
+                sheetCtx: sheetCtx,
+              ),
+              _buildSortRadioRow(
+                title: 'Name A to Z',
+                icon: Icons.sort_by_alpha_rounded,
+                sort: KitchenSort.nameAtoZ,
+                sheetCtx: sheetCtx,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSortRadioRow({
+    required String title,
+    required IconData icon,
+    required KitchenSort sort,
+    required BuildContext sheetCtx,
+  }) {
+    final isSelected = _sortOrder == sort;
+    final theme = Theme.of(context);
+    final text = context.text;
+
+    return InkWell(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        setState(() => _sortOrder = sort);
+        Navigator.pop(sheetCtx);
+      },
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: AppSpacing.xs),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: isSelected ? AppColors.orange : AppColors.inkSoft),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                title,
+                style: text.bodyMedium?.copyWith(
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  color: isSelected ? AppColors.orange : theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+            if (isSelected)
+              const Icon(Icons.check_rounded, color: AppColors.orange, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showFilterSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final theme = Theme.of(sheetCtx);
+          final text = theme.textTheme;
+          final tokens = sheetCtx.tokens;
+
+          return Container(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+            ),
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline_rounded, color: AppColors.orange),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'About Kitchen Freshness',
-                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    // Handle & Title
+                    Center(
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
                       ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Filter & Sort', style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(sheetCtx),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+
+                    // Sort Order Section
+                    const SizedBox(height: AppSpacing.xs),
+                    Text('Sort by', style: text.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Expiring first'),
+                          selected: _sortOrder == KitchenSort.expiringFirst,
+                          onSelected: (_) {
+                            setState(() => _sortOrder = KitchenSort.expiringFirst);
+                            setSheetState(() {});
+                          },
+                        ),
+                        ChoiceChip(
+                          label: const Text('Recently added'),
+                          selected: _sortOrder == KitchenSort.recentlyAdded,
+                          onSelected: (_) {
+                            setState(() => _sortOrder = KitchenSort.recentlyAdded);
+                            setSheetState(() {});
+                          },
+                        ),
+                        ChoiceChip(
+                          label: const Text('By category'),
+                          selected: _sortOrder == KitchenSort.category,
+                          onSelected: (_) {
+                            setState(() => _sortOrder = KitchenSort.category);
+                            setSheetState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // Categories Grid Filter Section
+                    Text('Categories', style: text.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: _categoryTabs.map((tab) {
+                        final isSel = (_selectedCategory == null && tab.key == 'All') ||
+                            _selectedCategory == tab.key;
+                        return FilterChip(
+                          avatar: Text(tab.emoji),
+                          label: Text(tab.displayName),
+                          selected: isSel,
+                          onSelected: (_) {
+                            setState(() {
+                              _selectedCategory = tab.key == 'All' ? null : tab.key;
+                            });
+                            setSheetState(() {});
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // Freshness Disclaimer Section
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: tokens.hairline),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.info_outline_rounded, color: AppColors.orange, size: 20),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text('Kitchen Freshness Note', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          const ExpiryDisclaimer(),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // Action buttons
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                _selectedCategory = null;
+                                _selectedStorageTab = 'All';
+                                _sortOrder = KitchenSort.expiringFirst;
+                                _searchQuery = '';
+                                _searchController.clear();
+                              });
+                              Navigator.pop(sheetCtx);
+                            },
+                            child: const Text('Reset filters'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => Navigator.pop(sheetCtx),
+                            child: const Text('Apply'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                const ExpiryDisclaimer(),
-                const SizedBox(height: AppSpacing.lg),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Got it'),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -237,7 +478,13 @@ class _KitchenPageState extends State<KitchenPage> {
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    PriorityChip(priority: item.priority(), dense: true),
+                    Text(
+                      _formatTimeText(item.daysLeft(today: DateTime.now())),
+                      style: TextStyle(
+                        color: _urgencyColor(item.daysLeft(today: DateTime.now())),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -321,12 +568,31 @@ class _KitchenPageState extends State<KitchenPage> {
     );
   }
 
+  String _formatTimeText(int? days) {
+    if (days == null) return 'No date';
+    if (days < 0) return 'Expired ${(-days)}d ago';
+    if (days == 0) return 'Today';
+    if (days == 1) return 'Tomorrow';
+    return 'In $days days';
+  }
+
+  Color _urgencyColor(int? days) {
+    if (days == null) return AppColors.unknown;
+    if (days < 0) return AppColors.expired;
+    if (days == 0) return AppColors.critical;
+    if (days == 1) return AppColors.high;
+    if (days <= 5) return AppColors.medium;
+    return AppColors.low;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tokens = context.tokens;
+    final theme = Theme.of(context);
     final text = context.text;
+    final isLight = theme.brightness == Brightness.light;
 
     return Scaffold(
+      backgroundColor: isLight ? AppColors.cream : theme.colorScheme.surface,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,7 +603,7 @@ class _KitchenPageState extends State<KitchenPage> {
               builder: (context, state) {
                 final count = state is InventoryLoaded ? state.items.length : 0;
                 return Text(
-                  '$count item${count == 1 ? "" : "s"} in stock',
+                  '$count item${count == 1 ? "" : "s"}',
                   style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
                 );
               },
@@ -345,21 +611,19 @@ class _KitchenPageState extends State<KitchenPage> {
           ],
         ),
         actions: [
+          // Sort button opening sort bottom sheet
           IconButton(
-            icon: const Icon(Icons.info_outline_rounded),
-            tooltip: 'Freshness info',
-            onPressed: _showInfoSheet,
-          ),
-          PopupMenuButton<KitchenSort>(
             icon: const Icon(Icons.sort_rounded),
             tooltip: 'Sort ingredients',
-            onSelected: (sort) => setState(() => _sortOrder = sort),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: KitchenSort.expiringFirst, child: Text('Expiring first')),
-              PopupMenuItem(value: KitchenSort.recentlyAdded, child: Text('Recently added')),
-              PopupMenuItem(value: KitchenSort.category, child: Text('By category')),
-            ],
+            onPressed: () => _showSortSheet(context),
           ),
+          // Filter button opening bottom sheet
+          IconButton(
+            icon: const Icon(Icons.tune_rounded),
+            tooltip: 'Filter categories',
+            onPressed: () => _showFilterSheet(context),
+          ),
+          // View toggle
           IconButton(
             icon: Icon(_isGridMode ? Icons.view_list_rounded : Icons.grid_view_rounded),
             tooltip: _isGridMode ? 'List view' : 'Grid view',
@@ -367,82 +631,33 @@ class _KitchenPageState extends State<KitchenPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      // Compact round FAB with bottom padding on list
+      floatingActionButton: FloatingActionButton(
         onPressed: _openAddSheet,
-        icon: const Icon(Icons.add),
-        label: const Text('Add ingredient'),
+        tooltip: 'Add ingredient',
+        child: const Icon(Icons.add),
       ),
       body: Column(
         children: [
-          // 2. View switch Kitchen | Expiry as a soft pill control with an animated thumb (no outline)
+          // 2d. Underline Tab Bar directly under header (Kitchen | Expiry)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
-            child: Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(color: tokens.hairline),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _viewMode = KitchenViewMode.inventory),
-                      behavior: HitTestBehavior.opaque,
-                      child: AnimatedContainer(
-                        duration: AppDurations.fast,
-                        decoration: BoxDecoration(
-                          color: _viewMode == KitchenViewMode.inventory
-                              ? AppColors.orange
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Kitchen',
-                          style: text.labelMedium?.copyWith(
-                            color: _viewMode == KitchenViewMode.inventory ? AppColors.white : AppColors.inkSoft,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _viewMode = KitchenViewMode.expiry),
-                      behavior: HitTestBehavior.opaque,
-                      child: AnimatedContainer(
-                        duration: AppDurations.fast,
-                        decoration: BoxDecoration(
-                          color: _viewMode == KitchenViewMode.expiry
-                              ? AppColors.orange
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Expiry',
-                          style: text.labelMedium?.copyWith(
-                            color: _viewMode == KitchenViewMode.expiry ? AppColors.white : AppColors.inkSoft,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Row(
+              children: [
+                Expanded(child: _buildUnderlineTab('Kitchen', KitchenViewMode.inventory)),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: _buildUnderlineTab('Expiry', KitchenViewMode.expiry)),
+              ],
             ),
           ),
+          const Divider(height: 1),
 
           Expanded(
             child: BlocBuilder<InventoryCubit, InventoryState>(
               builder: (context, state) {
                 if (state is InventoryLoading || state is InventoryInitial) {
-                  return const ContentContainer(
-                    vertical: AppSpacing.xl,
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xl),
                     child: LoadingSkeletonList(count: 4),
                   );
                 }
@@ -459,7 +674,6 @@ class _KitchenPageState extends State<KitchenPage> {
                 }
 
                 if (state is InventoryLoaded) {
-                  // Canonical name normalization migration
                   final items = state.items.map((i) {
                     final canonical = IngredientVocabulary.resolve(i.name);
                     if (canonical != i.name) {
@@ -478,6 +692,44 @@ class _KitchenPageState extends State<KitchenPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUnderlineTab(String title, KitchenViewMode mode) {
+    final isSel = _viewMode == mode;
+    final text = context.text;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        setState(() => _viewMode = mode);
+      },
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: text.titleSmall?.copyWith(
+                color: isSel ? AppColors.orange : AppColors.inkSoft,
+                fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Container(
+              height: 3,
+              width: 32,
+              decoration: BoxDecoration(
+                color: isSel ? AppColors.orange : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -528,14 +780,14 @@ class _KitchenPageState extends State<KitchenPage> {
                 },
               ),
               ActionChip(
-                avatar: const Text('🥬'),
-                label: const Text('Add Spinach'),
+                avatar: const Text('🥛'),
+                label: const Text('Add Milk'),
                 onPressed: () {
                   context.read<InventoryCubit>().add(Ingredient(
                     id: 'ing_${DateTime.now().millisecondsSinceEpoch}',
-                    name: 'spinach',
-                    quantity: 100,
-                    unit: 'g',
+                    name: 'milk',
+                    quantity: 1,
+                    unit: 'l',
                     expiryDate: DateTime.now().add(const Duration(days: 2)),
                     addedAt: DateTime.now(),
                     storage: StorageLocation.fridge,
@@ -552,7 +804,6 @@ class _KitchenPageState extends State<KitchenPage> {
   Widget _buildInventoryView(BuildContext context, List<Ingredient> allItems) {
     final now = DateTime.now();
     final todayDate = DateTime(now.year, now.month, now.day);
-    final tokens = context.tokens;
     final text = context.text;
 
     for (final item in allItems) {
@@ -578,7 +829,9 @@ class _KitchenPageState extends State<KitchenPage> {
 
     if (_searchQuery.trim().isNotEmpty) {
       final q = _searchQuery.trim().toLowerCase();
-      filtered = filtered.where((i) => i.name.toLowerCase().contains(q) || i.displayName.toLowerCase().contains(q)).toList();
+      filtered = filtered
+          .where((i) => i.name.toLowerCase().contains(q) || i.displayName.toLowerCase().contains(q))
+          .toList();
     }
 
     filtered = List<Ingredient>.from(filtered);
@@ -600,10 +853,17 @@ class _KitchenPageState extends State<KitchenPage> {
           return catA.compareTo(catB);
         });
         break;
+      case KitchenSort.nameAtoZ:
+        filtered.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+        break;
     }
 
-    // 3. Compact "Kitchen Health" bar calculation
-    int expiredC = 0, criticalC = 0, highC = 0, mediumC = 0, fineC = 0;
+    int expiredC = 0;
+    int criticalC = 0;
+    int highC = 0;
+    int mediumC = 0;
+    int fineC = 0;
+
     for (final i in allItems) {
       final p = i.priority(today: todayDate);
       switch (p) {
@@ -626,37 +886,44 @@ class _KitchenPageState extends State<KitchenPage> {
       }
     }
 
+    // Health sentence
+    final String healthSentence;
+    if (expiredC > 0 || criticalC > 0) {
+      final parts = <String>[];
+      if (expiredC > 0) parts.add('$expiredC expired');
+      if (criticalC > 0) parts.add('$criticalC need action today');
+      healthSentence = parts.join(', ');
+    } else if (highC > 0) {
+      healthSentence = '$highC expiring soon';
+    } else if (allItems.isEmpty) {
+      healthSentence = 'No ingredients in stock';
+    } else {
+      healthSentence = 'All items are in healthy freshness windows';
+    }
+
+    // Active category object for removable chip
+    final activeTab = _selectedCategory != null
+        ? _categoryTabs.firstWhere(
+            (t) => t.key.toLowerCase() == _selectedCategory!.toLowerCase(),
+            orElse: () => (key: _selectedCategory!, displayName: _selectedCategory!, emoji: '🏷️'),
+          )
+        : null;
+
     return ListView(
-      padding: const EdgeInsets.only(bottom: 120), // Lifted so FAB never covers last card
+      padding: const EdgeInsets.only(bottom: 100), // Clean bottom padding clearing round FAB
       children: [
-        // 3. Kitchen Health Row: Segmented mini bar + legend (no border box)
+        const SizedBox(height: AppSpacing.sm),
+
+        // 2a. Slim "Kitchen health" line: rounded segmented bar with 4dp gaps and ONE sentence below
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Kitchen Health',
-                      style: text.labelMedium?.copyWith(fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '${allItems.length} total',
-                    style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.pill),
                 child: SizedBox(
-                  height: 8,
+                  height: 6,
                   child: Row(
                     children: [
                       if (expiredC > 0) Expanded(flex: expiredC, child: Container(color: AppColors.expired)),
@@ -676,130 +943,120 @@ class _KitchenPageState extends State<KitchenPage> {
                         if (expiredC > 0 || criticalC > 0 || highC > 0 || mediumC > 0) const SizedBox(width: 4),
                         Expanded(flex: fineC, child: Container(color: AppColors.low)),
                       ],
+                      if (allItems.isEmpty)
+                        Expanded(child: Container(color: Theme.of(context).colorScheme.surfaceContainerHighest)),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  if (expiredC > 0) _healthLegend(AppColors.expired, '$expiredC Expired'),
-                  if (criticalC > 0) _healthLegend(AppColors.critical, '$criticalC Urgent'),
-                  if (highC > 0) _healthLegend(AppColors.high, '$highC Soon'),
-                  if (mediumC > 0) _healthLegend(AppColors.medium, '$mediumC Medium'),
-                  if (fineC > 0) _healthLegend(AppColors.low, '$fineC Fresh'),
-                ],
+              Text(
+                healthSentence,
+                style: text.bodySmall?.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w500),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
 
-        // 4. Storage Zones: 4 tappable zone tiles in a row (All, Fridge, Freezer, Pantry)
+        // 2b. ONE horizontal chip row for zones: All, Fridge, Freezer, Pantry with real icon and count
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Row(
-            children: [
-              _buildZoneTile('All', Icons.all_inbox_rounded, allItems, todayDate),
-              const SizedBox(width: AppSpacing.xs),
-              _buildZoneTile('Fridge', Icons.kitchen_rounded, allItems, todayDate),
-              const SizedBox(width: AppSpacing.xs),
-              _buildZoneTile('Freezer', Icons.ac_unit_rounded, allItems, todayDate),
-              const SizedBox(width: AppSpacing.xs),
-              _buildZoneTile('Pantry', Icons.inventory_2_rounded, allItems, todayDate),
-            ],
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildZoneChip('All', Icons.all_inbox_rounded, allItems.length),
+                const SizedBox(width: AppSpacing.xs),
+                _buildZoneChip(
+                  'Fridge',
+                  Icons.kitchen_rounded,
+                  allItems.where((i) => i.storage == StorageLocation.fridge).length,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                _buildZoneChip(
+                  'Freezer',
+                  Icons.ac_unit_rounded,
+                  allItems.where((i) => i.storage == StorageLocation.freezer).length,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                _buildZoneChip(
+                  'Pantry',
+                  Icons.inventory_2_rounded,
+                  allItems.where((i) => i.storage == StorageLocation.pantry).length,
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
 
-        // 5. Categories: Horizontal row of round emoji badges with small label below
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        // 2c. Active category removable chip under zone row
+        if (activeTab != null && activeTab.key != 'All') ...[
+          const SizedBox(height: AppSpacing.xs),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: InputChip(
+                avatar: Text(activeTab.emoji),
+                label: Text(activeTab.displayName, style: AppTypography.chipLabel),
+                onDeleted: () => setState(() => _selectedCategory = null),
+                deleteIconColor: AppColors.inkSoft,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+
+        // 3. Search: Single Material with StadiumBorder, filled with surfaceContainer token, no outline, height 48dp
+        Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Row(
-            children: _categoryTabs.map((tab) {
-              final isSel = (_selectedCategory == null && tab.key == 'All') || _selectedCategory == tab.key;
-              return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.md),
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    setState(() => _selectedCategory = tab.key == 'All' ? null : tab.key);
-                  },
-                  child: Column(
+          child: SizedBox(
+            height: 48,
+            child: Material(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  hintText: 'Search kitchen items...',
+                  suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isSel ? AppColors.orange.withValues(alpha: 0.15) : tokens.hairline,
-                          border: isSel ? Border.all(color: AppColors.orange, width: 2) : Border.all(color: tokens.hairline),
+                      if (_searchQuery.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.clear_rounded, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
                         ),
-                        alignment: Alignment.center,
-                        child: Text(tab.emoji, style: AppTypography.largeEmoji),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tab.displayName,
-                        style: text.labelSmall?.copyWith(
-                          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                          color: isSel ? AppColors.orange : AppColors.inkSoft,
-                        ),
+                      IconButton(
+                        icon: const Icon(Icons.mic_rounded, color: AppColors.orange, size: 20),
+                        onPressed: () {
+                          context.read<VoiceInputBloc>().add(const StartListening());
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceInputPage()));
+                        },
                       ),
                     ],
                   ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
                 ),
-              );
-            }).toList(),
+                onChanged: (val) => setState(() => _searchQuery = val),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
 
-        // 6. Search Pill: Soft filled pill (no dark outline) with search icon, clear and mic
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: tokens.hairline),
-            ),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search kitchen items...',
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_searchQuery.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () => setState(() => _searchQuery = ''),
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.mic_rounded, color: AppColors.orange, size: 20),
-                      onPressed: () {
-                        context.read<VoiceInputBloc>().add(const StartListening());
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceInputPage()));
-                      },
-                    ),
-                  ],
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-              ),
-              onChanged: (val) => setState(() => _searchQuery = val),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-
-        // 7. Item Cards / Grid
+        // Item Cards / Grid
         if (filtered.isEmpty)
           Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),
@@ -826,94 +1083,36 @@ class _KitchenPageState extends State<KitchenPage> {
     );
   }
 
-  Widget _healthLegend(Color color, String label) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 4),
-        Text(label, style: AppTypography.badgeTiny.copyWith(color: AppColors.inkSoft)),
-      ],
-    );
-  }
-
-  Widget _buildZoneTile(String title, IconData icon, List<Ingredient> allItems, DateTime today) {
+  Widget _buildZoneChip(String title, IconData icon, int count) {
     final isSel = _selectedStorageTab.toLowerCase() == title.toLowerCase();
-    final itemsInZone = title == 'All'
-        ? allItems
-        : allItems.where((i) => i.storage.displayName.toLowerCase() == title.toLowerCase()).toList();
-
-    final hasCritical = itemsInZone.any((i) {
-      final p = i.priority(today: today);
-      return p == ExpiryPriority.critical || p == ExpiryPriority.expired;
-    });
-
     final tokens = context.tokens;
 
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          setState(() => _selectedStorageTab = title);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: 2),
-          decoration: BoxDecoration(
-            color: isSel
-                ? AppColors.orange.withValues(alpha: 0.12)
-                : Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: isSel ? AppColors.orange.withValues(alpha: 0.5) : tokens.hairline,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(icon, size: 20, color: isSel ? AppColors.orange : AppColors.inkSoft),
-                  if (hasCritical)
-                    Positioned(
-                      top: -2,
-                      right: -4,
-                      child: Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.critical,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                title,
-                style: AppTypography.cardMicro.copyWith(
-                  fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                  color: isSel ? AppColors.orange : AppColors.inkSoft,
-                ),
-                maxLines: 1,
-              ),
-              Text(
-                '${itemsInZone.length}',
-                style: AppTypography.cardMicro.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return FilterChip(
+      selected: isSel,
+      showCheckmark: false,
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: isSel ? AppColors.orange : AppColors.inkSoft,
       ),
+      label: Text('$title ($count)', style: AppTypography.chipLabel),
+      labelStyle: TextStyle(
+        color: isSel ? AppColors.orange : AppColors.inkSoft,
+        fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+      ),
+      selectedColor: AppColors.orange.withValues(alpha: 0.12),
+      side: BorderSide(color: isSel ? AppColors.orange.withValues(alpha: 0.5) : tokens.hairline),
+      onSelected: (_) {
+        HapticFeedback.lightImpact();
+        setState(() => _selectedStorageTab = title);
+      },
     );
   }
 
   Widget _buildItemCard(BuildContext context, Ingredient item, DateTime todayDate) {
-    final priority = item.priority(today: todayDate);
-    final pColor = context.tokens.priorityColor(priority);
+    final days = item.daysLeft(today: todayDate);
+    final urgency = _urgencyColor(days);
+    final timeText = _formatTimeText(days);
     final text = context.text;
     final showPhoto = _shouldShowPhoto(item);
     final photo = showPhoto ? _ingredientPhotoCache[item.name] : null;
@@ -948,18 +1147,18 @@ class _KitchenPageState extends State<KitchenPage> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: pColor.withValues(alpha: 0.08),
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: context.tokens.hairline),
         ),
         child: IntrinsicHeight(
           child: Row(
             children: [
-              // Left color rail
+              // 4dp urgency left rail
               Container(
                 width: 4,
                 decoration: BoxDecoration(
-                  color: pColor,
+                  color: urgency,
                   borderRadius: const BorderRadius.horizontal(left: Radius.circular(AppRadius.md)),
                 ),
               ),
@@ -969,36 +1168,48 @@ class _KitchenPageState extends State<KitchenPage> {
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
                     leading: FreshnessRing(
-                      daysLeft: item.daysLeft(today: todayDate),
+                      daysLeft: days,
                       ingredientName: item.name,
                       size: 44,
                       photoUrl: photo,
                     ),
-                    title: Row(
+                    title: Text(
+                      item.displayName,
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
+                        Icon(item.storage.icon, size: 14, color: AppColors.inkSoft),
+                        const SizedBox(width: 4),
+                        Flexible(
                           child: Text(
-                            item.displayName,
-                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                            '${item.quantityLabel} • ${item.storage.displayName}',
+                            style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Icon(item.storage.icon, size: 16, color: AppColors.inkSoft),
                       ],
                     ),
-                    subtitle: Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(item.quantityLabel, style: text.bodySmall?.copyWith(color: AppColors.inkSoft)),
-                        PriorityChip(priority: priority, dense: true),
+                        Text(
+                          timeText,
+                          style: text.labelMedium?.copyWith(
+                            color: urgency,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.more_vert_rounded),
+                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          onPressed: () => _showItemActionSheet(context, item),
+                        ),
                       ],
-                    ),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.more_vert_rounded),
-                      onPressed: () => _showItemActionSheet(context, item),
                     ),
                     onTap: () => _openDetailsSheet(item),
                   ),
@@ -1022,7 +1233,7 @@ class _KitchenPageState extends State<KitchenPage> {
         }
 
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: 100),
           child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -1031,42 +1242,116 @@ class _KitchenPageState extends State<KitchenPage> {
               crossAxisCount: cols,
               crossAxisSpacing: AppSpacing.sm,
               mainAxisSpacing: AppSpacing.sm,
-              childAspectRatio: 1.1,
+              childAspectRatio: 0.72,
             ),
             itemBuilder: (ctx, idx) {
               final item = items[idx];
-              final priority = item.priority(today: today);
-              final pColor = context.tokens.priorityColor(priority);
+              final days = item.daysLeft(today: today);
+              final urgency = _urgencyColor(days);
+              final timeText = _formatTimeText(days);
+              final text = context.text;
+              final showPhoto = _shouldShowPhoto(item);
+              final photo = showPhoto ? _ingredientPhotoCache[item.name] : null;
 
               return GestureDetector(
                 onTap: () => _openDetailsSheet(item),
+                onLongPress: () {
+                  HapticFeedback.heavyImpact();
+                  _showItemActionSheet(context, item);
+                },
                 child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: pColor.withValues(alpha: 0.08),
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     border: Border.all(color: context.tokens.hairline),
                   ),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      FreshnessRing(
-                        daysLeft: item.daysLeft(today: today),
-                        ingredientName: item.name,
-                        size: 40,
-                        photoUrl: _shouldShowPhoto(item) ? _ingredientPhotoCache[item.name] : null,
+                      // Top 60%: tinted area with big emoji/photo, corner urgency dot
+                      Expanded(
+                        flex: 6,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                urgency.withValues(alpha: 0.14),
+                                Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                              ],
+                            ),
+                          ),
+                          child: Stack(
+                            children: [
+                              Center(
+                                child: FreshnessRing(
+                                  daysLeft: days,
+                                  ingredientName: item.name,
+                                  size: 52,
+                                  photoUrl: photo,
+                                ),
+                              ),
+                              // Small urgency dot on top-left corner
+                              Positioned(
+                                top: AppSpacing.sm,
+                                left: AppSpacing.sm,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: urgency,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.displayName,
-                        style: context.text.labelMedium?.copyWith(fontWeight: FontWeight.bold),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        item.quantityLabel,
-                        style: context.text.labelSmall?.copyWith(color: AppColors.inkSoft),
-                        maxLines: 1,
+                      // Below: name, quantity with unit, one time-text line, storage icon bottom-right
+                      Expanded(
+                        flex: 4,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.xs + 2),
+                          child: Stack(
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  Text(
+                                    item.displayName,
+                                    style: text.labelMedium?.copyWith(fontWeight: FontWeight.bold),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    item.quantityLabel,
+                                    style: text.labelSmall?.copyWith(color: AppColors.inkSoft),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    timeText,
+                                    style: text.labelSmall?.copyWith(
+                                      color: urgency,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Icon(item.storage.icon, size: 14, color: AppColors.inkSoft),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1079,7 +1364,8 @@ class _KitchenPageState extends State<KitchenPage> {
     );
   }
 
-  // 8. Expiry view: Timeline style with colored dots & suggested recipe chips
+  // 8. Expiry view: Vertical timeline with thin line, colored dots, count + time phrase headers,
+  // real recipe suggestions from RescueSuggestionsCubit, small "Use now" / "Set date", and sticky "Use-first list" button.
   Widget _buildExpiryView(BuildContext context, List<Ingredient> allItems) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -1094,22 +1380,72 @@ class _KitchenPageState extends State<KitchenPage> {
     final laterItems = allItems.where((i) => (i.daysLeft(today: today) ?? 0) > 7).toList();
     final noDateItems = allItems.where((i) => i.expiryDate == null).toList();
 
-    return ListView(
-      padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.sm, bottom: 120),
+    return Column(
       children: [
-        if (expired.isNotEmpty) _buildTimelineSection(context, 'Expired', expired, today, AppColors.expired),
-        if (todayItems.isNotEmpty) _buildTimelineSection(context, 'Today', todayItems, today, AppColors.critical),
-        if (tomorrowItems.isNotEmpty) _buildTimelineSection(context, 'Tomorrow', tomorrowItems, today, AppColors.high),
-        if (thisWeekItems.isNotEmpty) _buildTimelineSection(context, 'This week', thisWeekItems, today, AppColors.medium),
-        if (laterItems.isNotEmpty) _buildTimelineSection(context, 'Later', laterItems, today, AppColors.low),
-        if (noDateItems.isNotEmpty) _buildTimelineSection(context, 'No date', noDateItems, today, AppColors.unknown),
+        // Sticky "Use-first list" button at the top of the view
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+          child: FilledButton.tonalIcon(
+            icon: const Icon(Icons.flash_on_rounded, size: 16, color: AppColors.orange),
+            label: const Text('Use-first list (jump to Rescue Plan)'),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              context.read<NavigationCubit>().select(NavTab.recipes);
+            },
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.xs, bottom: 100),
+            children: [
+              if (expired.isNotEmpty)
+                _buildTimelineSection(context, 'Expired', 'Past freshness date', expired, today, AppColors.expired),
+              if (todayItems.isNotEmpty)
+                _buildTimelineSection(context, 'Today', 'Expires by end of day', todayItems, today, AppColors.critical),
+              if (tomorrowItems.isNotEmpty)
+                _buildTimelineSection(context, 'Tomorrow', 'Needs cooking tomorrow', tomorrowItems, today, AppColors.high),
+              if (thisWeekItems.isNotEmpty)
+                _buildTimelineSection(context, 'This week', 'Use within 7 days', thisWeekItems, today, AppColors.medium),
+              if (laterItems.isNotEmpty)
+                _buildTimelineSection(context, 'Later', 'Good for over a week', laterItems, today, AppColors.low),
+              if (noDateItems.isNotEmpty)
+                _buildTimelineSection(context, 'No date', 'Shelf life unspecified', noDateItems, today, AppColors.unknown),
+            ],
+          ),
+        ),
       ],
     );
+  }
+
+  String? _findMatchingRecipeTitle(BuildContext context, String ingredientName) {
+    RescueSuggestionsCubit? cubit;
+    try {
+      cubit = context.read<RescueSuggestionsCubit>();
+    } catch (_) {
+      if (sl.isRegistered<RescueSuggestionsCubit>()) {
+        cubit = sl<RescueSuggestionsCubit>();
+      }
+    }
+    if (cubit == null) return null;
+
+    final canonical = IngredientVocabulary.resolve(ingredientName).toLowerCase();
+    for (final r in cubit.state.allRankedPool) {
+      final usesIt = r.recipe.ingredients.any((ri) {
+        final riName = IngredientVocabulary.resolve(ri.name).toLowerCase();
+        return riName == canonical || riName.contains(canonical) || canonical.contains(riName);
+      });
+      if (usesIt) {
+        return r.recipe.title;
+      }
+    }
+    return null;
   }
 
   Widget _buildTimelineSection(
     BuildContext context,
     String title,
+    String timePhrase,
     List<Ingredient> items,
     DateTime today,
     Color color,
@@ -1126,50 +1462,105 @@ class _KitchenPageState extends State<KitchenPage> {
             children: [
               Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
               const SizedBox(width: AppSpacing.sm),
-              Text('$title (${items.length})', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(
+                  '$title (${items.length}) • $timePhrase',
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
           for (final item in items) ...[
-            Container(
-              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: tokens.hairline),
-              ),
-              child: Row(
-                children: [
-                  Text(IngredientEmoji.forIngredient(item.name), style: AppTypography.largeEmoji),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.displayName, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
-                        Text(
-                          '${item.quantityLabel} • Suggests: Quick stir-fry or soup',
-                          style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
-                        ),
-                      ],
-                    ),
-                  ),
-                  FilledButton.tonal(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      minimumSize: Size.zero,
-                    ),
-                    onPressed: () {
-                      context.read<RescueSuggestionsCubit>().toggleFocusIngredient(item.name);
-                      context.read<NavigationCubit>().select(NavTab.recipes);
-                    },
-                    child: const Text('Use now', style: AppTypography.chipLabel),
-                  ),
-                ],
-              ),
-            ),
+            _buildTimelineItemRow(context, item, today, color, tokens),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimelineItemRow(
+    BuildContext context,
+    Ingredient item,
+    DateTime today,
+    Color color,
+    AppTokens tokens,
+  ) {
+    final text = Theme.of(context).textTheme;
+    final recipeTitle = _findMatchingRecipeTitle(context, item.name);
+    final days = item.daysLeft(today: today);
+    final timeText = _formatTimeText(days);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: tokens.hairline),
+      ),
+      child: Row(
+        children: [
+          // Thin vertical line indicator + emoji ring
+          FreshnessRing(
+            daysLeft: days,
+            ingredientName: item.name,
+            size: 38,
+            photoUrl: _shouldShowPhoto(item) ? _ingredientPhotoCache[item.name] : null,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.displayName,
+                  style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${item.quantityLabel} • $timeText',
+                  style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (recipeTitle != null)
+                  Text(
+                    'Try: $recipeTitle',
+                    style: text.labelSmall?.copyWith(
+                      color: AppColors.orange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          if (item.expiryDate == null)
+            ActionChip(
+              avatar: const Icon(Icons.edit_calendar_rounded, size: 14),
+              label: const Text('Set date', style: AppTypography.chipLabel),
+              onPressed: () {
+                _openDetailsSheet(item);
+              },
+            )
+          else
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: AppColors.orange,
+              ),
+              onPressed: () {
+                context.read<RescueSuggestionsCubit>().toggleFocusIngredient(item.name);
+                context.read<NavigationCubit>().select(NavTab.recipes);
+              },
+              child: const Text('Use now', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
         ],
       ),
     );

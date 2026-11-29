@@ -227,7 +227,7 @@ class _HeroHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 48), // Clearance above wave edge
               ],
             ),
           ),
@@ -768,7 +768,7 @@ class _ExpiringSoonCardsSection extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             SizedBox(
-              height: 128,
+              height: 120,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: expiringItems.length,
@@ -779,11 +779,12 @@ class _ExpiringSoonCardsSection extends StatelessWidget {
 
                   return Container(
                     width: 280,
-                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    height: 120,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                      border: Border.all(color: context.tokens.hairline),
                     ),
                     child: Row(
                       children: [
@@ -824,6 +825,7 @@ class _ExpiringSoonCardsSection extends StatelessWidget {
                                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   onPressed: () {
+                                    context.read<RescueSuggestionsCubit>().toggleFocusIngredient(item.name);
                                     context.read<NavigationCubit>().select(NavTab.recipes);
                                   },
                                   child: const Text('Use now', style: AppTypography.chipLabel),

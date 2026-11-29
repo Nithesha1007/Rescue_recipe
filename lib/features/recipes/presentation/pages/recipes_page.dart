@@ -176,47 +176,28 @@ class _RecipesPageState extends State<RecipesPage> {
     return BlocBuilder<RescueSuggestionsCubit, RescueSuggestionsState>(
       builder: (context, state) {
         final activeFilterCount = _countActiveFilters(state);
+        final atRiskCount = state.atRiskIngredients.length;
+        final subtitle = atRiskCount > 0
+            ? '$atRiskCount ${atRiskCount == 1 ? 'item needs' : 'items need'} attention'
+            : 'Your food is in great shape!';
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Rescue Plan'),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Rescue',
+                  style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  subtitle,
+                  style: context.text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                ),
+              ],
+            ),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.mic_none_rounded),
-                tooltip: 'Ask for a recipe by voice',
-                onPressed: () => _showConversationalVoiceDialog(context),
-              ),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.filter_list_rounded),
-                    tooltip: 'Filter recipes',
-                    onPressed: () => _openFilterSheet(context),
-                  ),
-                  if (activeFilterCount > 0)
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: AppColors.orange,
-                          shape: BoxShape.circle,
-                        ),
-                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                        child: Text(
-                          '$activeFilterCount',
-                          style: AppTypography.badgeTiny.copyWith(
-                            color: AppColors.white,
-                            height: 1,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Regenerate recipes',
@@ -241,13 +222,15 @@ class _RecipesPageState extends State<RecipesPage> {
           ),
           body: SafeArea(
             child: ContentContainer(
-              vertical: AppSpacing.sm,
+              vertical: AppSpacing.xs,
               child: Column(
                 children: [
                   _buildAiStatusBar(context, state: state),
-                  _buildSegmentControls(context, state),
-                  if (state.selectedSegment == 0)
+                  _buildSegmentTabs(context, state),
+                  if (state.selectedSegment == 0) ...[
+                    _buildControlsRow(context, state, activeFilterCount),
                     _buildActiveFilterChips(context, state),
+                  ],
                   Expanded(
                     child: Builder(
                       builder: (context) {
@@ -277,6 +260,149 @@ class _RecipesPageState extends State<RecipesPage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildSegmentTabs(BuildContext context, RescueSuggestionsState state) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => context.read<RescueSuggestionsCubit>().switchSegment(0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: state.selectedSegment == 0 ? AppColors.orange : Colors.transparent,
+                      width: 2.5,
+                    ),
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    'For you',
+                    style: TextStyle(
+                      fontWeight: state.selectedSegment == 0 ? FontWeight.bold : FontWeight.normal,
+                      color: state.selectedSegment == 0 ? AppColors.orange : AppColors.inkSoft,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () => context.read<RescueSuggestionsCubit>().switchSegment(1),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: state.selectedSegment == 1 ? AppColors.orange : Colors.transparent,
+                      width: 2.5,
+                    ),
+                  ),
+                ),
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        state.selectedSegment == 1 ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+                        size: 16,
+                        color: state.selectedSegment == 1 ? AppColors.orange : AppColors.inkSoft,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Saved',
+                        style: TextStyle(
+                          fontWeight: state.selectedSegment == 1 ? FontWeight.bold : FontWeight.normal,
+                          color: state.selectedSegment == 1 ? AppColors.orange : AppColors.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildControlsRow(BuildContext context, RescueSuggestionsState state, int activeFilterCount) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          // Search / Filter pill
+          Expanded(
+            child: InkWell(
+              onTap: () => _showConversationalVoiceDialog(context),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: context.tokens.hairline),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search_rounded, size: 18, color: AppColors.inkSoft),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Search recipes...',
+                        style: context.text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                      ),
+                    ),
+                    const Icon(Icons.mic_rounded, size: 18, color: AppColors.orange),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          // Filter button with active count badge
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton.filledTonal(
+                icon: const Icon(Icons.tune_rounded, size: 20),
+                tooltip: 'Filter recipes',
+                onPressed: () => _openFilterSheet(context),
+              ),
+              if (activeFilterCount > 0)
+                Positioned(
+                  right: 4,
+                  top: 4,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: AppColors.orange,
+                      shape: BoxShape.circle,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                    child: Text(
+                      '$activeFilterCount',
+                      style: AppTypography.badgeTiny.copyWith(
+                        color: AppColors.white,
+                        height: 1,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -352,46 +478,7 @@ class _RecipesPageState extends State<RecipesPage> {
     );
   }
 
-  Widget _buildSegmentControls(BuildContext context, RescueSuggestionsState state) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: SizedBox(
-        width: double.infinity,
-        child: SegmentedButton<int>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(
-            padding: WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
-            ),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-          ),
-          segments: const [
-            ButtonSegment(
-              value: 0,
-              label: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('Rescue Plan', maxLines: 1),
-              ),
-              icon: Icon(Icons.bolt_rounded, size: 14),
-            ),
-            ButtonSegment(
-              value: 1,
-              label: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('Saved', maxLines: 1),
-              ),
-              icon: Icon(Icons.bookmark_outline_rounded, size: 14),
-            ),
-          ],
-          selected: {state.selectedSegment},
-          onSelectionChanged: (selected) {
-            context.read<RescueSuggestionsCubit>().switchSegment(selected.first);
-          },
-        ),
-      ),
-    );
-  }
+
 
   Widget _buildActiveFilterChips(BuildContext context, RescueSuggestionsState state) {
     final cubit = context.read<RescueSuggestionsCubit>();
@@ -562,11 +649,6 @@ class _RecipesPageState extends State<RecipesPage> {
       _resolveRecipeImage(r.recipe);
     }
 
-    final atRiskCount = state.atRiskIngredients.length;
-    final subtitle = atRiskCount > 0
-        ? '$atRiskCount ${atRiskCount == 1 ? 'item needs' : 'items need'} attention soon'
-        : 'Your food is in great shape!';
-
     final tiers = state.tierSections;
     final cookNow = tiers[RescueTierType.cookNow] ?? [];
     final almostThere = tiers[RescueTierType.almostThere] ?? [];
@@ -584,15 +666,6 @@ class _RecipesPageState extends State<RecipesPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header with live rescue subtitle
-            SectionHeader(
-              title: state.selectedSegment == 1 ? 'Saved Recipes' : 'Rescue Plan',
-              subtitle: state.selectedSegment == 1
-                  ? '${recipes.length} saved dishes ready offline'
-                  : subtitle,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-
             if (state.selectedSegment == 0) ...[
               // Expired items advisory chip if any exist in kitchen
               if (state.expiredIngredients.isNotEmpty) ...[

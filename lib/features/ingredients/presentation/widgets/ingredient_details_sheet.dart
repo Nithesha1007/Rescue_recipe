@@ -625,7 +625,7 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                     // Prioritized Actions by State
                     if (priority == ExpiryPriority.expired) ...[
                       AppButton(
-                        label: 'Mark Discarded',
+                        label: 'Discard',
                         icon: Icons.delete_outline_rounded,
                         variant: AppButtonVariant.filled,
                         onPressed: () {
@@ -638,7 +638,27 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       AppButton(
-                        label: 'Find Recipes with this item',
+                        label: 'Find recipes',
+                        icon: Icons.soup_kitchen_rounded,
+                        variant: AppButtonVariant.outlined,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          widget.onFindRecipes();
+                        },
+                      ),
+                    ] else if (priority == ExpiryPriority.critical || priority == ExpiryPriority.high) ...[
+                      AppButton(
+                        label: 'Cook now',
+                        icon: Icons.play_arrow_rounded,
+                        variant: AppButtonVariant.filled,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          widget.onFindRecipes();
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      AppButton(
+                        label: 'Find recipes',
                         icon: Icons.soup_kitchen_rounded,
                         variant: AppButtonVariant.outlined,
                         onPressed: () {
@@ -648,7 +668,7 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                       ),
                     ] else ...[
                       AppButton(
-                        label: 'Find Recipes with this item',
+                        label: 'Find recipes',
                         icon: Icons.soup_kitchen_rounded,
                         variant: AppButtonVariant.filled,
                         onPressed: () {
@@ -663,10 +683,9 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                     Row(
                       children: [
                         Expanded(
-                          child: AppButton(
-                            label: 'Mark Used',
-                            icon: Icons.check_circle_outline_rounded,
-                            variant: AppButtonVariant.tonal,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                            label: const Text('Mark used'),
                             onPressed: () {
                               context.read<InventoryCubit>().markUsed(_current.id);
                               Navigator.pop(context);
@@ -676,34 +695,10 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                             },
                           ),
                         ),
-                        if (priority != ExpiryPriority.expired) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: AppButton(
-                              label: 'Discarded',
-                              icon: Icons.delete_outline_rounded,
-                              variant: AppButtonVariant.tonal,
-                              onPressed: () {
-                                context.read<InventoryCubit>().markDiscarded(_current.id);
-                                Navigator.pop(context);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Marked ${_current.displayName} as discarded.')),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-
-                    const SizedBox(height: AppSpacing.sm),
-
-                    Row(
-                      children: [
                         Expanded(
                           child: TextButton.icon(
-                            icon: const Icon(Icons.edit_outlined),
-                            label: const Text('Edit Ingredient'),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('Edit'),
                             onPressed: () {
                               final cubit = context.read<InventoryCubit>();
                               Navigator.pop(context);
@@ -717,7 +712,7 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                         ),
                         Expanded(
                           child: TextButton.icon(
-                            icon: const Icon(Icons.delete_forever, color: AppColors.critical),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.critical),
                             label: const Text('Delete', style: TextStyle(color: AppColors.critical)),
                             onPressed: () {
                               context.read<InventoryCubit>().delete(_current.id);
@@ -731,7 +726,7 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                       ],
                     ),
 
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
 
                     // Disclaimer Note
                     Center(
@@ -744,7 +739,9 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.lg),
+                    // Safe area bottom padding to prevent gesture overlap
+                    SizedBox(height: MediaQuery.of(context).padding.bottom),
                   ],
                 ),
               ),

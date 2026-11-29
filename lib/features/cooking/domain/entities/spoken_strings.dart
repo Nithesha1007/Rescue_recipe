@@ -10,9 +10,10 @@ class SpokenStrings {
       case GuideLanguage.hindi:
         return 'चरण $step / $total';
       case GuideLanguage.tanglish:
+
         return 'Step $step / $total';
 
-        
+
       case GuideLanguage.english:
         return 'Step $step of $total';
     }
