@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:rescue_recipe/core/di/injection.dart';
-import 'package:rescue_recipe/core/l10n/l10n_extensions.dart';
-import 'package:rescue_recipe/core/theme/app_theme.dart';
-import 'package:rescue_recipe/core/widgets/expiry_disclaimer.dart';
-import 'package:rescue_recipe/features/cooking/presentation/pages/cooking_page.dart';
-import 'package:rescue_recipe/features/recipes/data/datasources/saved_recipe_repository.dart';
-import 'package:rescue_recipe/features/recipes/domain/entities/ranked_recipe.dart';
-import 'package:rescue_recipe/features/recipes/domain/entities/rescue_tier.dart';
-import 'package:rescue_recipe/features/recipes/domain/services/media_resolver.dart';
-import 'package:rescue_recipe/features/recipes/presentation/cubit/rescue_suggestions_cubit.dart';
-import 'package:rescue_recipe/features/recipes/presentation/cubit/rescue_suggestions_state.dart';
-import 'package:rescue_recipe/features/recipes/presentation/pages/recipe_detail_page.dart';
-import 'package:rescue_recipe/features/recipes/presentation/pages/rescue_recipe_card.dart';
-import 'package:rescue_recipe/features/recipes/presentation/widgets/urgency_strip.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/expiry_disclaimer.dart';
+import '../../../cooking/presentation/pages/cooking_page.dart';
+import '../../data/datasources/saved_recipe_repository.dart';
+import '../../domain/entities/ranked_recipe.dart';
+import '../../domain/services/media_resolver.dart';
+import '../cubit/rescue_suggestions_cubit.dart';
+import '../cubit/rescue_suggestions_state.dart';
+import '../widgets/ai_generate_sheet.dart';
+import '../widgets/recipe_filter_bottom_sheet.dart';
+import '../widgets/recipe_photos.dart';
+import '../widgets/urgency_strip.dart';
+import 'recipe_detail_page.dart';
+import 'rescue_recipe_card.dart';
 
 class RecipesPage extends StatefulWidget {
   const RecipesPage({super.key});
@@ -27,24 +30,46 @@ class _RecipesPageState extends State<RecipesPage> {
   /// Cache of resolved photo URLs keyed by recipe ID.
   final Map<String, String> _photoUrls = {};
 
-  /// Trigger photo resolution for a recipe; updates state when resolved.
-  void _resolveRecipeImage(dynamic recipe) {
-    final id = recipe.id as String;
-    if (_photoUrls.containsKey(id)) return;
+  // Track in-flight requests to avoid redundant calls.
+  final Set<String> _resolving = {};
 
-    if (!sl.isRegistered<MediaResolver>()) return;
-    final resolver = sl<MediaResolver>();
+  /// Resolves the photo URL for a recipe using direct image, curated photos, or MediaResolver.
+  void _resolveRecipeImage(RankedRecipe ranked) {
+    final recipe = ranked.recipe;
+    final id = recipe.id;
+    if (_photoUrls.containsKey(id) || _resolving.contains(id)) return;
 
-    resolver
-        .resolveRecipeMedia(
-          recipeTitle: recipe.title as String,
-          imageQuery: recipe.cuisine as String?,
-        )
-        .then((result) {
-      if (result != null && result.url.isNotEmpty && mounted) {
-        setState(() => _photoUrls[id] = result.url);
+    // 1. Direct imageUrl on recipe entity
+    if (recipe.imageUrl != null && recipe.imageUrl!.isNotEmpty) {
+      _photoUrls[id] = recipe.imageUrl!;
+      return;
+    }
+
+    // 2. Curated & cached photos from RecipePhotoLoader
+    _resolving.add(id);
+    RecipePhotoLoader.load(recipe).then((photo) {
+      _resolving.remove(id);
+      if (photo != null && photo.url.isNotEmpty && mounted) {
+        setState(() => _photoUrls[id] = photo.url);
       }
-    }).catchError((_) {/* silent – DishArt placeholder will show */});
+    }).catchError((_) {
+      _resolving.remove(id);
+    });
+
+    // 3. MediaResolver query with title + "indian food"
+    if (sl.isRegistered<MediaResolver>()) {
+      sl<MediaResolver>()
+          .resolveRecipeMedia(
+            recipeTitle: recipe.title,
+            imageQuery: '${recipe.title} indian food',
+            cuisine: recipe.cuisine,
+          )
+          .then((result) {
+        if (result != null && result.url.isNotEmpty && mounted) {
+          setState(() => _photoUrls[id] = result.url);
+        }
+      }).catchError((_) {});
+    }
   }
 
   void _openDetail(RankedRecipe ranked) {
@@ -60,6 +85,42 @@ class _RecipesPageState extends State<RecipesPage> {
     );
   }
 
+  void _openFilterSheet(BuildContext context) {
+    final cubit = context.read<RescueSuggestionsCubit>();
+    final state = cubit.state;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => RecipeFilterBottomSheet(
+        initialTime: state.activeTimeFilter,
+        initialDiet: state.dietPreference,
+        initialCuisine: state.cuisinePreference,
+        initialExclude: state.activeExcludeFilter,
+        onApply: ({maxMinutes, diet, cuisine, excludeIngredient, reset = false}) {
+          if (reset) {
+            cubit.resetFilters();
+          } else {
+            cubit.applyFilter(
+              maxMinutes: maxMinutes,
+              diet: diet,
+              cuisine: cuisine,
+              excludeIngredient: excludeIngredient,
+            );
+          }
+        },
+      ),
+    );
+  }
+
+  int _countActiveFilters(RescueSuggestionsState state) {
+    int count = 0;
+    if (state.activeTimeFilter != null) count++;
+    if (state.activeFocusFilter != null && state.activeFocusFilter!.isNotEmpty) count++;
+    if (state.activeExcludeFilter != null && state.activeExcludeFilter!.isNotEmpty) count++;
+    return count;
+  }
+
   Widget _buildRescueCard(
     RankedRecipe ranked, {
     String? badgeLabel,
@@ -70,9 +131,13 @@ class _RecipesPageState extends State<RecipesPage> {
         ? sl<SavedRecipeRepository>().isSaved(ranked.recipe.id)
         : false;
 
+    final resolvedUrl = _photoUrls[ranked.recipe.id] ??
+        ranked.recipe.imageUrl ??
+        RecipePhotoLoader.curatedPhotos[ranked.recipe.id];
+
     return RescueRecipeCard(
       ranked: ranked,
-      photoUrl: _photoUrls[ranked.recipe.id],
+      photoUrl: resolvedUrl,
       badgeLabel: badgeLabel,
       badgeIcon: badgeIcon,
       featured: featured,
@@ -86,36 +151,172 @@ class _RecipesPageState extends State<RecipesPage> {
     );
   }
 
-  Map<String, String> _tierLabels(RescueSuggestionsState state) {
+  Widget _buildSegmentTabs(BuildContext context, RescueSuggestionsState state) {
     final l10n = context.l10n;
-    final map = <String, String>{};
-    void add(RescueTierType type, String label) {
-      for (final r in state.tierSections[type] ?? const <RankedRecipe>[]) {
-        map[r.recipe.id] = label;
-      }
-    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => context.read<RescueSuggestionsCubit>().switchSegment(0),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: state.selectedSegment == 0 ? AppColors.orange : Colors.transparent,
+                      width: 2.5,
+                    ),
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    l10n.recipesSegmentForYou,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: state.selectedSegment == 0 ? FontWeight.bold : FontWeight.normal,
+                      color: state.selectedSegment == 0 ? AppColors.orange : AppColors.inkSoft,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () => context.read<RescueSuggestionsCubit>().switchSegment(1),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: state.selectedSegment == 1 ? AppColors.orange : Colors.transparent,
+                      width: 2.5,
+                    ),
+                  ),
+                ),
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        state.selectedSegment == 1 ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+                        size: 16,
+                        color: state.selectedSegment == 1 ? AppColors.orange : AppColors.inkSoft,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        l10n.recipesSegmentSaved,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: state.selectedSegment == 1 ? FontWeight.bold : FontWeight.normal,
+                          color: state.selectedSegment == 1 ? AppColors.orange : AppColors.inkSoft,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    add(RescueTierType.ideasForLater, l10n.recipesTierIdeasLater);
-    add(RescueTierType.usesYourItems, l10n.recipesTierUsesItems);
-    add(RescueTierType.almostThere, l10n.recipesTierAlmost);
-    add(RescueTierType.cookNow, l10n.recipesTierCookNow);
-    return map;
+  Widget _buildControlsRow(BuildContext context, RescueSuggestionsState state, int activeFilterCount) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          // Search / ask for a recipe bar
+          Expanded(
+            child: InkWell(
+              onTap: () => AiGenerateSheet.show(context),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: context.tokens.hairline),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search_rounded, size: 18, color: AppColors.inkSoft),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        context.l10n.recipesSearchHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                      ),
+                    ),
+                    const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.orange),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          // Filter button with active count badge
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton.filledTonal(
+                icon: const Icon(Icons.tune_rounded, size: 20),
+                tooltip: 'Filter recipes',
+                onPressed: () => _openFilterSheet(context),
+              ),
+              if (activeFilterCount > 0)
+                Positioned(
+                  right: 4,
+                  top: 4,
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: const BoxDecoration(
+                      color: AppColors.orange,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$activeFilterCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildLoadedView(RescueSuggestionsState state) {
     final cubit = context.read<RescueSuggestionsCubit>();
     final recipes = state.displayRecipes;
 
-    // Kick off image resolution for every visible recipe.
+    // Resolve real food photo for visible recipes
     for (final r in recipes) {
-      _resolveRecipeImage(r.recipe);
+      _resolveRecipeImage(r);
     }
 
     final isForYou = state.selectedSegment == 0;
     final hero = isForYou ? state.heroRecipe : null;
-    final tierLabels = _tierLabels(state);
 
-    // Hero is shown on top, so don't repeat it in the list.
+    // Hero card is displayed first; exclude it from the rest list
     final rest = recipes
         .where((r) => hero == null || r.recipe.id != hero.recipe.id)
         .toList();
@@ -127,17 +328,19 @@ class _RecipesPageState extends State<RecipesPage> {
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        // 16px screen padding around cards
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Expired items warning banner
             if (isForYou && state.expiredIngredients.isNotEmpty) ...[
               Container(
-                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: 8,
-                ),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: AppColors.critical.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -156,8 +359,7 @@ class _RecipesPageState extends State<RecipesPage> {
                     Expanded(
                       child: Text(
                         '${state.expiredIngredients.length} item(s) are past date in kitchen—check carefully before consumption.',
-                        style: context.text.labelSmall
-                            ?.copyWith(color: AppColors.critical),
+                        style: context.text.labelSmall?.copyWith(color: AppColors.critical),
                       ),
                     ),
                   ],
@@ -165,32 +367,35 @@ class _RecipesPageState extends State<RecipesPage> {
               ),
             ],
 
+            // UrgencyStrip
             if (isForYou && state.atRiskIngredients.isNotEmpty) ...[
               UrgencyStrip(
                 expiringItems: state.atRiskIngredients,
                 activeFocusIngredient: state.activeFocusFilter,
                 onTapItem: cubit.toggleFocusIngredient,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 12),
             ],
 
-            // Hero card (bigger image + mission badge)
+            // First card: "Today's rescue mission" badge
             if (hero != null) ...[
               _buildRescueCard(
                 hero,
                 badgeLabel: "Today\u2019s rescue mission",
+                badgeIcon: Icons.local_fire_department_rounded,
                 featured: true,
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: 16),
             ],
 
-            // All remaining recipes
+            // Subsequent cards: "Cook now" badge
             for (final r in rest) ...[
               _buildRescueCard(
                 r,
-                badgeLabel: isForYou ? tierLabels[r.recipe.id] : null,
+                badgeLabel: isForYou ? 'Cook now' : null,
+                badgeIcon: Icons.bolt_rounded,
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: 16),
             ],
 
             const ExpiryDisclaimer(),
@@ -205,58 +410,121 @@ class _RecipesPageState extends State<RecipesPage> {
   Widget build(BuildContext context) {
     return BlocBuilder<RescueSuggestionsCubit, RescueSuggestionsState>(
       builder: (context, state) {
-        if (state.isLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        final l10n = context.l10n;
+        final atRiskCount = state.atRiskIngredients.length;
+        final subtitle = atRiskCount == 0
+            ? 'Nothing expires today'
+            : l10n.recipesItemsNeedAttention(atRiskCount);
+        final activeFilterCount = _countActiveFilters(state);
 
-        if (state.errorMessage != null && state.displayRecipes.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off_rounded, size: 48),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    state.errorMessage!,
-                    textAlign: TextAlign.center,
-                    style: context.text.bodyMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton.icon(
-                    onPressed: () =>
-                        context.read<RescueSuggestionsCubit>().forceRegenerate(),
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Retry'),
-                  ),
-                ],
-              ),
+        return Scaffold(
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.recipesTitle,
+                  style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  subtitle,
+                  style: context.text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                ),
+              ],
             ),
-          );
-        }
-
-        if (state.displayRecipes.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.soup_kitchen_rounded, size: 48),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Add ingredients to get recipe ideas.',
-                    textAlign: TextAlign.center,
-                    style: context.text.bodyMedium,
-                  ),
-                ],
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: 'Regenerate recipes',
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  context.read<RescueSuggestionsCubit>().forceRegenerate();
+                },
               ),
-            ),
-          );
-        }
+            ],
+            bottom: state.isUpdatingSuggestions
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(3.0),
+                    child: SizedBox(
+                      height: 3.0,
+                      child: LinearProgressIndicator(
+                        backgroundColor: AppColors.orange.withValues(alpha: 0.2),
+                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.orange),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                _buildSegmentTabs(context, state),
+                if (state.selectedSegment == 0)
+                  _buildControlsRow(context, state, activeFilterCount),
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      if (state.isLoading && state.displayRecipes.isEmpty) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
 
-        return _buildLoadedView(state);
+                      if (state.errorMessage != null && state.displayRecipes.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.cloud_off_rounded, size: 48),
+                                const SizedBox(height: AppSpacing.md),
+                                Text(
+                                  state.errorMessage!,
+                                  textAlign: TextAlign.center,
+                                  style: context.text.bodyMedium,
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                FilledButton.icon(
+                                  onPressed: () => context
+                                      .read<RescueSuggestionsCubit>()
+                                      .forceRegenerate(),
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+
+                      if (state.displayRecipes.isEmpty) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.soup_kitchen_rounded, size: 48),
+                                const SizedBox(height: AppSpacing.md),
+                                Text(
+                                  'Add ingredients to get recipe ideas.',
+                                  textAlign: TextAlign.center,
+                                  style: context.text.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+
+                      return _buildLoadedView(state);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       },
     );
   }

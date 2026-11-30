@@ -32,6 +32,7 @@ class Recipe extends Equatable {
     this.tips = const <String>[],
     this.imageQuery,
     this.videoSearchQuery,
+    this.imageUrl,
   });
 
   final String id;
@@ -49,6 +50,7 @@ class Recipe extends Equatable {
   final List<String> tips;
   final String? imageQuery;
   final String? videoSearchQuery;
+  final String? imageUrl;
 
   @override
   List<Object?> get props => [
@@ -67,6 +69,7 @@ class Recipe extends Equatable {
         tips,
         imageQuery,
         videoSearchQuery,
+        imageUrl,
       ];
 
   Recipe copyWith({
@@ -85,6 +88,7 @@ class Recipe extends Equatable {
     List<String>? tips,
     String? imageQuery,
     String? videoSearchQuery,
+    String? imageUrl,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -102,6 +106,7 @@ class Recipe extends Equatable {
       tips: tips ?? this.tips,
       imageQuery: imageQuery ?? this.imageQuery,
       videoSearchQuery: videoSearchQuery ?? this.videoSearchQuery,
+      imageUrl: imageUrl ?? this.imageUrl,
     );
   }
 }

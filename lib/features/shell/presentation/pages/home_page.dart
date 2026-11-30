@@ -18,6 +18,7 @@ import '../../../cooking/data/services/tts_service.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../ingredients/presentation/cubit/inventory_state.dart';
 import '../../../ingredients/presentation/widgets/add_ingredient_sheet.dart';
+import '../../../ingredients/domain/entities/ingredient.dart';
 import '../../../recipes/domain/services/media_resolver.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_cubit.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_state.dart';
@@ -663,150 +664,191 @@ class _ExpiringSoonCardsSection extends StatelessWidget {
 
         if (expiringItems.isEmpty) return const SizedBox.shrink();
 
+        final isSingle = expiringItems.length == 1;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Header row ──────────────────────────────────────
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Text(
                     context.l10n.homeExpiringSoon,
-                    style:
-                        text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: text.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
                 TextButton(
-                  onPressed: () =>
-                      context.read<NavigationCubit>().select(NavTab.kitchen),
+                  onPressed: () => context
+                      .read<NavigationCubit>()
+                      .select(NavTab.kitchen),
                   child: Text(context.l10n.commonSeeAll, maxLines: 1),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.xs),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final scale = MediaQuery.textScalerOf(context)
-                    .scale(1)
-                    .clamp(1.0, AppSizes.homeTextScaleLimit);
-                final cardHeight = AppSizes.homeExpiryCardHeight +
-                    (scale - 1) * AppSizes.homeExpiryScaleHeight;
-                final cardWidth =
-                    constraints.maxWidth * AppSizes.homeExpiryCardWidthFactor;
-                return SizedBox(
-                  height: cardHeight,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: expiringItems.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(width: AppSpacing.sm),
-                    itemBuilder: (ctx, idx) {
-                      final item = expiringItems[idx];
-                      final days = item.daysLeft(today: today);
-                      final quantity = item.quantity == null
-                          ? context.l10n.homeQuantityNotSet
-                          : item.quantityLabel;
-                      final timeText =
-                          L10nFormatters.timeText(context.l10n, days);
-                      final timeColor = days != null && days <= 0
-                          ? AppColors.critical
-                          : theme.colorScheme.onSurfaceVariant;
 
-                      return Container(
-                        width: cardWidth,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: context.tokens.hairline),
-                        ),
-                        child: Row(
-                          children: [
-                            FreshnessRing(
-                              daysLeft: days,
-                              ingredientName: item.name,
-                              size: AppSizes.homeExpiryRing,
+            // ── Cards ────────────────────────────────────────────
+            if (isSingle)
+              // Single item → full width, content-height card
+              _ExpiryCard(
+                item: expiringItems.first,
+                today: today,
+                fullWidth: true,
+              )
+            else
+              // Multiple items → horizontal carousel, each ~85% wide
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cardWidth = constraints.maxWidth * 0.85;
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    child: Row(
+                      children: [
+                        for (int i = 0; i < expiringItems.length; i++) ...[
+                          SizedBox(
+                            width: cardWidth,
+                            child: _ExpiryCard(
+                              item: expiringItems[i],
+                              today: today,
+                              fullWidth: false,
                             ),
+                          ),
+                          if (i < expiringItems.length - 1)
                             const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    L10nFormatters.ingredientName(
-                                      context,
-                                      item.name,
-                                    ),
-                                    style: text.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    maxLines: 2,
-                                  ),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  Text(
-                                    quantity,
-                                    style: text.labelSmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    timeText,
-                                    style: text.labelSmall?.copyWith(
-                                      color: timeColor,
-                                      fontWeight: days != null && days <= 0
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.xs),
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: FilledButton(
-                                      style: FilledButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.sm,
-                                          vertical: AppSpacing.xs,
-                                        ),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      onPressed: () {
-                                        context
-                                            .read<RescueSuggestionsCubit>()
-                                            .toggleFocusIngredient(item.name);
-                                        context
-                                            .read<NavigationCubit>()
-                                            .select(NavTab.recipes);
-                                      },
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          context.l10n.homeUseNow,
-                                          style: AppTypography.chipLabel,
-                                          maxLines: 1,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
           ],
         );
       },
     );
+  }
+}
+
+/// A single expiring-item row card.
+/// Height wraps content (~96–110px). Width is controlled by the parent.
+class _ExpiryCard extends StatelessWidget {
+  const _ExpiryCard({
+    required this.item,
+    required this.today,
+    required this.fullWidth,
+  });
+
+  final Ingredient item;
+  final DateTime today;
+  final bool fullWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+
+    final days = item.daysLeft(today: today);
+    final quantity =
+        item.quantity == null ? context.l10n.homeQuantityNotSet : item.quantityLabel;
+    final timeText = L10nFormatters.timeText(context.l10n, days);
+    final timeColor = days != null && days <= 0
+        ? AppColors.critical
+        : theme.colorScheme.onSurfaceVariant;
+
+    final card = Container(
+      width: fullWidth ? double.infinity : null,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: context.tokens.hairline),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Left: expiry ring
+          FreshnessRing(
+            daysLeft: days,
+            ingredientName: item.name,
+            size: AppSizes.homeExpiryRing,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+
+          // Middle: name + quantity + time
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  L10nFormatters.ingredientName(context, item.name),
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$quantity · $timeText',
+                  style: text.labelSmall?.copyWith(
+                    color: timeColor,
+                    fontWeight: days != null && days <= 0
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+
+          // Right: "Use now" pill button
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.orange,
+              foregroundColor: AppColors.white,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+            ),
+            onPressed: () {
+              context
+                  .read<RescueSuggestionsCubit>()
+                  .toggleFocusIngredient(item.name);
+              context.read<NavigationCubit>().select(NavTab.recipes);
+            },
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                context.l10n.homeUseNow,
+                style: AppTypography.chipLabel,
+                maxLines: 1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return card;
   }
 }
