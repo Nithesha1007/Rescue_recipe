@@ -59,6 +59,7 @@ abstract class MediaResolver {
     required String recipeTitle,
     String? imageQuery,
     String? cuisine,
+    String? mainIngredient,
     bool allowAiIllustration = false,
   });
 

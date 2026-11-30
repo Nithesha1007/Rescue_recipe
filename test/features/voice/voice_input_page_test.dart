@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:rescue_recipe/core/error/failures.dart';
 import 'package:rescue_recipe/core/theme/app_theme.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredients.dart';
@@ -10,6 +12,12 @@ import 'package:rescue_recipe/features/ingredients/domain/usecases/mark_ingredie
 import 'package:rescue_recipe/features/ingredients/domain/usecases/mark_ingredient_used.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/update_ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/presentation/cubit/inventory_cubit.dart';
+import 'package:rescue_recipe/features/settings/domain/entities/user_preferences.dart';
+import 'package:rescue_recipe/features/settings/domain/repositories/settings_repository.dart';
+import 'package:rescue_recipe/features/settings/domain/usecases/clear_all_data.dart';
+import 'package:rescue_recipe/features/settings/domain/usecases/get_settings.dart';
+import 'package:rescue_recipe/features/settings/domain/usecases/update_settings.dart';
+import 'package:rescue_recipe/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:rescue_recipe/features/voice/domain/entities/extracted_ingredient.dart';
 import 'package:rescue_recipe/features/voice/domain/repositories/ingredient_extraction_repository.dart';
 import 'package:rescue_recipe/features/voice/domain/usecases/apply_voice_correction.dart';
@@ -21,6 +29,25 @@ import 'package:rescue_recipe/features/voice/presentation/pages/voice_input_page
 
 import '../ingredients/inventory_cubit_test.dart';
 import 'voice_input_bloc_test.dart';
+
+class _FakeSettingsRepository implements SettingsRepository {
+  UserPreferences preferences = const UserPreferences();
+
+  @override
+  FutureEither<UserPreferences> getPreferences() async => Right(preferences);
+
+  @override
+  FutureEither<void> savePreferences(UserPreferences p) async {
+    preferences = p;
+    return const Right(null);
+  }
+
+  @override
+  FutureEither<void> clearAllData() async {
+    preferences = const UserPreferences();
+    return const Right(null);
+  }
+}
 
 class _TestVoiceInputBloc extends VoiceInputBloc {
   _TestVoiceInputBloc({
@@ -44,10 +71,23 @@ void main() {
   late FakeIngredientRepository fakeIngredientRepo;
   late InventoryCubit inventoryCubit;
 
+  late _FakeSettingsRepository fakeSettingsRepo;
+  late SettingsCubit settingsCubit;
+
   setUp(() {
     fakeSpeech = FakeSpeechRepository();
     fakeExtraction = FakeExtractionRepo();
     fakeIngredientRepo = FakeIngredientRepository();
+    fakeSettingsRepo = _FakeSettingsRepository();
+
+    settingsCubit = SettingsCubit(
+      getSettings: GetSettings(fakeSettingsRepo),
+      updateSettings: UpdateSettings(fakeSettingsRepo),
+      clearAllData: ClearAllData(
+        settingsRepository: fakeSettingsRepo,
+        ingredientRepository: fakeIngredientRepo,
+      ),
+    );
 
     inventoryCubit = InventoryCubit(
       getActiveIngredients: GetActiveIngredients(fakeIngredientRepo),
@@ -61,12 +101,14 @@ void main() {
   });
 
   tearDown(() {
+    settingsCubit.close();
     inventoryCubit.close();
   });
 
   Widget buildVoiceApp(VoiceInputBloc bloc) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<SettingsCubit>.value(value: settingsCubit),
         BlocProvider<VoiceInputBloc>.value(value: bloc),
         BlocProvider<InventoryCubit>.value(value: inventoryCubit),
       ],
@@ -149,6 +191,38 @@ void main() {
 
     expect(find.text('Review ingredients'), findsOneWidget);
     expect(find.text('Save and see recipes'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'VoiceInputPage displays 3 language chips (English, Tamil, Hindi) in one row and no Auto chip at 320dp',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final bloc = _TestVoiceInputBloc(
+      speechRepository: fakeSpeech,
+      extractIngredients: ExtractIngredientsFromTranscript(fakeExtraction),
+      applyVoiceCorrection: const ApplyVoiceCorrection(),
+      confirmIngredients:
+          ConfirmIngredients(AddIngredients(fakeIngredientRepo)),
+      initialState: const VoiceInputIdle(),
+    );
+    addTearDown(bloc.close);
+
+    await tester.pumpWidget(buildVoiceApp(bloc));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Verify Auto chip and Auto mode text are removed
+    expect(find.text('Auto (AI)'), findsNothing);
+    expect(find.textContaining('Mode: Auto'), findsNothing);
+
+    // Verify 3 language chips are present
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Tamil'), findsOneWidget);
+    expect(find.text('Hindi'), findsOneWidget);
+
     expect(tester.takeException(), isNull);
   });
 }

@@ -59,12 +59,16 @@ class RecipeCard extends StatelessWidget {
           if (recipe != null)
             Stack(
               children: [
-                RecipeImage(
-                  recipe: recipe!,
-                  photoUrl: photoUrl,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(AppRadius.lg),
-                    topRight: Radius.circular(AppRadius.lg),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 140),
+                  child: RecipeImage(
+                    recipe: recipe!,
+                    photoUrl: photoUrl,
+                    height: 140,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(AppRadius.lg),
+                      topRight: Radius.circular(AppRadius.lg),
+                    ),
                   ),
                 ),
                 if (featured)

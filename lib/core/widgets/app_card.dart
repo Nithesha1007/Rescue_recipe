@@ -25,7 +25,7 @@ class AppCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(color: context.tokens.hairline),
       ),
       child: InkWell(
         onTap: onTap == null

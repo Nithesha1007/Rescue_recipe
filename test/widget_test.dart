@@ -55,6 +55,7 @@ class FakeSettingsRepo implements SettingsRepository {
     prefs = p;
     return const Right(null);
   }
+
   @override
   FutureEither<void> clearAllData() async {
     prefs = const UserPreferences();
@@ -178,8 +179,10 @@ void main() {
     final fakeUsageLog = FakeUsageLogRepo();
 
     sl.registerLazySingleton<SettingsRepository>(() => fakeSettings);
-    sl.registerLazySingleton<GetSettings>(() => GetSettings(sl<SettingsRepository>()));
-    sl.registerLazySingleton<UpdateSettings>(() => UpdateSettings(sl<SettingsRepository>()));
+    sl.registerLazySingleton<GetSettings>(
+        () => GetSettings(sl<SettingsRepository>()));
+    sl.registerLazySingleton<UpdateSettings>(
+        () => UpdateSettings(sl<SettingsRepository>()));
     sl.registerLazySingleton<ClearAllData>(() => ClearAllData(
           ingredientRepository: sl<IngredientRepository>(),
           settingsRepository: sl<SettingsRepository>(),
@@ -191,7 +194,8 @@ void main() {
         ));
 
     sl.registerLazySingleton<UsageLogRepository>(() => fakeUsageLog);
-    sl.registerLazySingleton<GetInsights>(() => GetInsights(sl<UsageLogRepository>()));
+    sl.registerLazySingleton<GetInsights>(
+        () => GetInsights(sl<UsageLogRepository>()));
     sl.registerFactory<InsightsCubit>(() => InsightsCubit(
           getInsights: sl<GetInsights>(),
         ));
@@ -217,11 +221,14 @@ void main() {
     expect(find.text(AppStrings.appName), findsWidgets);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
-    expect(find.text('Speak your ingredients'), findsOneWidget);
+    expect(find.text('Tap and speak your ingredients'), findsOneWidget);
+    // Verify Kitchen status / pulse card is removed completely
+    expect(find.text('Kitchen pulse'), findsNothing);
+    expect(find.text('Kitchen status'), findsNothing);
+    expect(find.text('Total items'), findsNothing);
   });
 
-  testWidgets('switches to a navigation rail on a wide screen',
-      (tester) async {
+  testWidgets('switches to a navigation rail on a wide screen', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -233,11 +240,11 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('does not overflow at 320dp width with text scale 1.5',
+  testWidgets('does not overflow at 320dp width with text scale 2.0',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
@@ -261,8 +268,7 @@ void main() {
     expect(find.text('My Kitchen'), findsOneWidget);
   });
 
-  testWidgets('tapping VoiceOrb opens VoiceInputPage',
-      (tester) async {
+  testWidgets('tapping VoiceOrb opens VoiceInputPage', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

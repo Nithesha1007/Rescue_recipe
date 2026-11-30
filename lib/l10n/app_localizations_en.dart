@@ -16,7 +16,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get expiryDisclaimer =>
-      'Expiry labels are approximate. If food looks, smells or tastes spoiled, do not eat it.';
+      'Expiry labels are approximate, check before use.';
 
   @override
   String get navHome => 'Home';
@@ -204,7 +204,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeHeroQuestion => 'What food needs rescuing today?';
 
   @override
-  String get homeSpeakIngredients => 'Speak your ingredients';
+  String get homeSpeakIngredients => 'Tap and speak your ingredients';
 
   @override
   String get homePulseTotal => 'in your kitchen';
@@ -222,7 +222,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeActionScan => 'Scan';
 
   @override
+  String get homeActionShoppingList => 'Shopping list';
+
+  @override
   String get homeActionGenerate => 'Generate';
+
+  @override
+  String homeAttentionHeadline(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items need attention',
+      one: '1 item needs attention',
+      zero: 'No items need attention',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeStatusExpired => 'Expired';
+
+  @override
+  String get homeStatusToday => 'Today';
+
+  @override
+  String get homeStatusWeek => 'This week';
+
+  @override
+  String get homeStatusLater => 'Later';
+
+  @override
+  String get homeStatusNoDate => 'No date';
+
+  @override
+  String get homeQuantityNotSet => 'Quantity not set';
 
   @override
   String get homeExpiringSoon => 'Expiring soon';
@@ -234,10 +267,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeTodaysMission => 'Today\'s rescue mission';
 
   @override
+  String get homeViewRecipe => 'View recipe';
+
+  @override
+  String homeMissionDetails(String ingredients, int minutes) {
+    return 'Uses $ingredients, $minutes min';
+  }
+
+  @override
   String get homeTipTitle => 'Kitchen tip';
 
   @override
   String get homeNextTip => 'Next tip';
+
+  @override
+  String get homeTipDo => 'Do';
+
+  @override
+  String get homeTipDont => 'Don\'t';
+
+  @override
+  String get homeTipSpeak => 'Read tip aloud';
+
+  @override
+  String get homeTipStop => 'Stop reading';
+
+  @override
+  String get homeSpeechUnavailable => 'Speech is unavailable right now.';
+
+  @override
+  String get homeSpeechError => 'Could not read the tip. Please try again.';
 
   @override
   String kitchenItemCount(int count) {
@@ -406,7 +465,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count items need attention',
       one: '1 item needs attention',
-      zero: 'Everything looks on track',
+      zero: 'Nothing expires today',
     );
     return '$_temp0';
   }

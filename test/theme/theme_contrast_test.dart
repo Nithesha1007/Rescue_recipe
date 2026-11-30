@@ -33,8 +33,21 @@ double _contrastRatio(Color c1, Color c2) {
 }
 
 void main() {
+  test('font families follow the selected app locale', () {
+    final english = AppTheme.light(locale: const Locale('en')).textTheme;
+    final tamil = AppTheme.light(locale: const Locale('ta')).textTheme;
+    final hindi = AppTheme.light(locale: const Locale('hi')).textTheme;
+
+    expect(english.headlineSmall?.fontFamily, AppTypography.headingFont);
+    expect(english.bodyMedium?.fontFamily, AppTypography.bodyFont);
+    expect(english.headlineSmall?.fontFamilyFallback, isNull);
+    expect(tamil.headlineSmall?.fontFamily, AppTypography.tamilFont);
+    expect(hindi.headlineSmall?.fontFamily, AppTypography.hindiFont);
+  });
+
   group('WCAG 2.1 Contrast Ratio Verification', () {
-    test('Light theme key text and surface contrasts meet WCAG AA standards', () {
+    test('Light theme key text and surface contrasts meet WCAG AA standards',
+        () {
       final theme = AppTheme.light();
       final cs = theme.colorScheme;
 
@@ -59,7 +72,8 @@ void main() {
           reason: 'Forest green on surface must meet 4.5:1');
     });
 
-    test('Dark theme key text and surface contrasts meet WCAG AA standards', () {
+    test('Dark theme key text and surface contrasts meet WCAG AA standards',
+        () {
       final theme = AppTheme.dark();
       final cs = theme.colorScheme;
 
@@ -76,7 +90,8 @@ void main() {
       // 3. Orange action element on dark surface (3:0 minimum for large UI components)
       final orangeOnDark = _contrastRatio(cs.primary, cs.surface);
       expect(orangeOnDark, greaterThanOrEqualTo(3.0),
-          reason: 'Primary orange on dark surface must meet at least 3.0:1 UI component ratio');
+          reason:
+              'Primary orange on dark surface must meet at least 3.0:1 UI component ratio');
     });
   });
 }

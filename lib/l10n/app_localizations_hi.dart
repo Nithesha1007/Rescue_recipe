@@ -16,7 +16,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get expiryDisclaimer =>
-      'एक्सपायरी की तारीखें अनुमानित हैं। अगर खाना खराब दिखे या महके, तो न खाएं।';
+      'एक्सपायरी लेबल अनुमानित हैं, इस्तेमाल से पहले जांचें।';
 
   @override
   String get navHome => 'होम';
@@ -201,7 +201,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeHeroQuestion => 'आज कौन-सा खाना बचाना है?';
 
   @override
-  String get homeSpeakIngredients => 'सामग्री बोलकर बताएं';
+  String get homeSpeakIngredients => 'टैप करें और सामग्री बोलें';
 
   @override
   String get homePulseTotal => 'आपके Kitchen में';
@@ -219,7 +219,40 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeActionScan => 'स्कैन';
 
   @override
+  String get homeActionShoppingList => 'खरीदारी सूची';
+
+  @override
   String get homeActionGenerate => 'बनाएं';
+
+  @override
+  String homeAttentionHeadline(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count चीज़ों पर ध्यान दें',
+      one: '1 चीज़ पर ध्यान दें',
+      zero: 'किसी चीज़ पर ध्यान देने की ज़रूरत नहीं',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeStatusExpired => 'एक्सपायर';
+
+  @override
+  String get homeStatusToday => 'आज';
+
+  @override
+  String get homeStatusWeek => 'इस हफ्ते';
+
+  @override
+  String get homeStatusLater => 'बाद में';
+
+  @override
+  String get homeStatusNoDate => 'तारीख नहीं';
+
+  @override
+  String get homeQuantityNotSet => 'मात्रा तय नहीं';
 
   @override
   String get homeExpiringSoon => 'जल्द खत्म होने वाले';
@@ -231,10 +264,36 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeTodaysMission => 'आज का खास मिशन';
 
   @override
+  String get homeViewRecipe => 'Recipe देखें';
+
+  @override
+  String homeMissionDetails(String ingredients, int minutes) {
+    return '$ingredients का उपयोग • $minutes मिनट';
+  }
+
+  @override
   String get homeTipTitle => 'किचन टिप';
 
   @override
   String get homeNextTip => 'अगला टिप';
+
+  @override
+  String get homeTipDo => 'करें';
+
+  @override
+  String get homeTipDont => 'न करें';
+
+  @override
+  String get homeTipSpeak => 'टिप सुनें';
+
+  @override
+  String get homeTipStop => 'सुनना रोकें';
+
+  @override
+  String get homeSpeechUnavailable => 'आवाज़ की सुविधा अभी उपलब्ध नहीं है।';
+
+  @override
+  String get homeSpeechError => 'टिप नहीं पढ़ी जा सकी। फिर कोशिश करें।';
 
   @override
   String kitchenItemCount(int count) {
@@ -403,7 +462,7 @@ class AppLocalizationsHi extends AppLocalizations {
       locale: localeName,
       other: '$count चीज़ों पर ध्यान दें',
       one: '1 चीज़ पर ध्यान दें',
-      zero: 'सब कुछ ठीक है',
+      zero: 'आज कुछ भी समाप्त नहीं हो रहा',
     );
     return '$_temp0';
   }

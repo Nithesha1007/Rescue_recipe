@@ -2,7 +2,7 @@
   "@@locale": "hi",
   "appName": "RescueRecipe",
   "appTagline": "बोलें। पकाएं। खाना बचाएं।",
-  "expiryDisclaimer": "एक्सपायरी की तारीखें अनुमानित हैं। अगर खाना खराब दिखे या महके, तो न खाएं।",
+  "expiryDisclaimer": "एक्सपायरी लेबल अनुमानित हैं, इस्तेमाल से पहले जांचें।",
 
   "navHome": "होम",
   "navKitchen": "Kitchen",
@@ -65,18 +65,45 @@
 
   "homeGreeting": "नमस्ते, {name}",
   "homeHeroQuestion": "आज कौन-सा खाना बचाना है?",
-  "homeSpeakIngredients": "सामग्री बोलकर बताएं",
+  "homeSpeakIngredients": "टैप करें और सामग्री बोलें",
   "homePulseTotal": "आपके Kitchen में",
   "homePulseExpiring": "आज ध्यान दें",
   "homePulseRecipes": "बना सकते हैं",
   "homeActionAdd": "जोड़ें",
   "homeActionScan": "स्कैन",
+  "homeActionShoppingList": "खरीदारी सूची",
   "homeActionGenerate": "बनाएं",
+  "homeAttentionHeadline": "{count, plural, =0{किसी चीज़ पर ध्यान देने की ज़रूरत नहीं} =1{1 चीज़ पर ध्यान दें} other{{count} चीज़ों पर ध्यान दें}}",
+  "@homeAttentionHeadline": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "homeStatusExpired": "एक्सपायर",
+  "homeStatusToday": "आज",
+  "homeStatusWeek": "इस हफ्ते",
+  "homeStatusLater": "बाद में",
+  "homeStatusNoDate": "तारीख नहीं",
+  "homeQuantityNotSet": "मात्रा तय नहीं",
   "homeExpiringSoon": "जल्द खत्म होने वाले",
   "homeUseNow": "अभी उपयोग करें",
   "homeTodaysMission": "आज का खास मिशन",
+  "homeViewRecipe": "Recipe देखें",
+  "homeMissionDetails": "{ingredients} का उपयोग • {minutes} मिनट",
+  "@homeMissionDetails": {
+    "placeholders": {
+      "ingredients": { "type": "String" },
+      "minutes": { "type": "int" }
+    }
+  },
   "homeTipTitle": "किचन टिप",
   "homeNextTip": "अगला टिप",
+  "homeTipDo": "करें",
+  "homeTipDont": "न करें",
+  "homeTipSpeak": "टिप सुनें",
+  "homeTipStop": "सुनना रोकें",
+  "homeSpeechUnavailable": "आवाज़ की सुविधा अभी उपलब्ध नहीं है।",
+  "homeSpeechError": "टिप नहीं पढ़ी जा सकी। फिर कोशिश करें।",
 
   "kitchenItemCount": "{count, plural, =0{0 चीज़ें} =1{1 चीज़} other{{count} चीज़ें}}",
   "kitchenTabInventory": "Kitchen",
@@ -132,7 +159,7 @@
   "unitPack": "पैक",
 
   "recipesTitle": "Rescue",
-  "recipesItemsNeedAttention": "{count, plural, =0{सब कुछ ठीक है} =1{1 चीज़ पर ध्यान दें} other{{count} चीज़ों पर ध्यान दें}}",
+  "recipesItemsNeedAttention": "{count, plural, =0{आज कुछ भी समाप्त नहीं हो रहा} =1{1 चीज़ पर ध्यान दें} other{{count} चीज़ों पर ध्यान दें}}",
   "recipesSegmentForYou": "आपके लिए",
   "recipesSegmentSaved": "सहेजे गए",
   "recipesSearchHint": "Recipe खोजें या पूछें",

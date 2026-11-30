@@ -45,20 +45,23 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
   bool _isConfirming = false;
 
   Widget _buildLanguageChipRow(BuildContext context) {
-    VoiceInputLanguage voiceLang = VoiceInputLanguage.auto;
+    VoiceInputLanguage voiceLang = VoiceInputLanguage.english;
     try {
-      voiceLang = context.watch<SettingsCubit>().state.preferences.voiceInputLanguage;
+      final prefs = context.watch<SettingsCubit>().state.preferences;
+      voiceLang = prefs.voiceInputLanguage;
+      if (voiceLang == VoiceInputLanguage.auto) {
+        voiceLang = prefs.appLanguage.defaultVoiceLanguage;
+      }
     } catch (_) {}
-    final isAutoAi = voiceLang == VoiceInputLanguage.auto;
+
     final bloc = context.watch<VoiceInputBloc>();
     final showFallbackChip = bloc.fallbackToLiveNotice;
     final unsupportedNotice = bloc.unsupportedLocaleNotice;
 
     const availableOptions = [
-      (VoiceInputLanguage.auto, 'Auto (AI)', 'auto'),
       (VoiceInputLanguage.english, 'English', 'en_IN'),
-      (VoiceInputLanguage.tamil, 'Tamil (தமிழ்)', 'ta_IN'),
-      (VoiceInputLanguage.hindi, 'Hindi (हिंदी)', 'hi_IN'),
+      (VoiceInputLanguage.tamil, 'Tamil', 'ta_IN'),
+      (VoiceInputLanguage.hindi, 'Hindi', 'hi_IN'),
     ];
 
     return Column(
@@ -78,7 +81,7 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
                 const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.amber),
                 const SizedBox(width: 4),
                 Text(
-                  'Auto needs internet and API key, using Live mode',
+                  'Using on-device voice',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppColors.amber,
@@ -131,48 +134,44 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
               ],
             ),
           ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: (isAutoAi && !showFallbackChip)
-                ? AppColors.orange.withValues(alpha: 0.15)
-                : Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-          child: Text(
-            (isAutoAi && !showFallbackChip)
-                ? 'Mode: Auto (AI) - Tamil, Hindi, English, Mixed'
-                : 'Mode: Live (On-device speech recognizer)',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: (isAutoAi && !showFallbackChip)
-                      ? AppColors.orange
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          alignment: WrapAlignment.center,
+        const SizedBox(height: 4),
+        Row(
           children: availableOptions.map((opt) {
             final isSelected = voiceLang == opt.$1;
-            return ChoiceChip(
-              label: Text(opt.$2, style: AppTypography.chipLabel),
-              selected: isSelected,
-              selectedColor: AppColors.orange,
-              onSelected: (val) {
-                if (val) {
-                  context.read<SettingsCubit>().updateVoiceInputLanguage(opt.$1);
-                  final isAuto = opt.$1 == VoiceInputLanguage.auto;
-                  setState(() => _currentLocale = opt.$3);
-                  bloc.add(StartListening(
-                    localeId: isAuto ? null : opt.$3,
-                    isAutoMode: isAuto,
-                  ));
-                }
-              },
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: ChoiceChip(
+                  avatar: Icon(
+                    isSelected ? Icons.check_rounded : Icons.mic_rounded,
+                    size: 16,
+                    color: isSelected ? AppColors.white : AppColors.inkSoft,
+                  ),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      opt.$2,
+                      style: AppTypography.chipLabel.copyWith(
+                        color: isSelected ? AppColors.white : AppColors.ink,
+                      ),
+                      maxLines: 1,
+                    ),
+                  ),
+                  selected: isSelected,
+                  selectedColor: AppColors.orange,
+                  showCheckmark: false,
+                  onSelected: (val) {
+                    if (val) {
+                      context.read<SettingsCubit>().updateVoiceInputLanguage(opt.$1);
+                      setState(() => _currentLocale = opt.$3);
+                      bloc.add(StartListening(
+                        localeId: opt.$3,
+                        isAutoMode: false,
+                      ));
+                    }
+                  },
+                ),
+              ),
             );
           }).toList(),
         ),

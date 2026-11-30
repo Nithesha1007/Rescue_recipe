@@ -2,7 +2,7 @@
   "@@locale": "ta",
   "appName": "RescueRecipe",
   "appTagline": "பேசுங்கள். சமையுங்கள். உணவைக் காப்பாற்றுங்கள்.",
-  "expiryDisclaimer": "காலாவதி தேதிகள் தோராயமானவை. உணவு கெட்டுப்போனது போல் தெரிந்தால் சாப்பிட வேண்டாம்.",
+  "expiryDisclaimer": "காலாவதி லேபிள்கள் தோராயமானவை; பயன்படுத்தும் முன் சரிபார்க்கவும்.",
 
   "navHome": "முகப்பு",
   "navKitchen": "Kitchen",
@@ -65,18 +65,45 @@
 
   "homeGreeting": "வணக்கம், {name}",
   "homeHeroQuestion": "இன்று எந்த உணவைக் காப்பாற்றலாம்?",
-  "homeSpeakIngredients": "பொருட்களைச் சொல்லுங்கள்",
+  "homeSpeakIngredients": "தட்டி பொருட்களைச் சொல்லுங்கள்",
   "homePulseTotal": "உங்கள் Kitchen-இல்",
   "homePulseExpiring": "இன்று கவனிக்க வேண்டும்",
   "homePulseRecipes": "சமைக்கலாம்",
   "homeActionAdd": "சேர்",
   "homeActionScan": "ஸ்கேன்",
+  "homeActionShoppingList": "வாங்கும் பட்டியல்",
   "homeActionGenerate": "உருவாக்கு",
+  "homeAttentionHeadline": "{count, plural, =0{கவனிக்க வேண்டிய பொருட்கள் இல்லை} =1{1 பொருளைக் கவனிக்க வேண்டும்} other{{count} பொருட்களைக் கவனிக்க வேண்டும்}}",
+  "@homeAttentionHeadline": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "homeStatusExpired": "காலாவதி",
+  "homeStatusToday": "இன்று",
+  "homeStatusWeek": "இந்த வாரம்",
+  "homeStatusLater": "பிறகு",
+  "homeStatusNoDate": "தேதி இல்லை",
+  "homeQuantityNotSet": "அளவு அமைக்கவில்லை",
   "homeExpiringSoon": "விரைவில் முடியும் பொருட்கள்",
   "homeUseNow": "இப்போது பயன்படுத்து",
   "homeTodaysMission": "இன்றைய சிறப்பு Recipe",
+  "homeViewRecipe": "Recipe பார்க்க",
+  "homeMissionDetails": "{ingredients} பயன்படுத்து • {minutes} நிமிடம்",
+  "@homeMissionDetails": {
+    "placeholders": {
+      "ingredients": { "type": "String" },
+      "minutes": { "type": "int" }
+    }
+  },
   "homeTipTitle": "சமையல் குறிப்பு",
   "homeNextTip": "அடுத்த குறிப்பு",
+  "homeTipDo": "செய்யவும்",
+  "homeTipDont": "செய்ய வேண்டாம்",
+  "homeTipSpeak": "குறிப்பைச் சொல்லவும்",
+  "homeTipStop": "சொல்வதை நிறுத்து",
+  "homeSpeechUnavailable": "குரல் வசதி இப்போது கிடைக்கவில்லை.",
+  "homeSpeechError": "குறிப்பைச் சொல்ல முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
 
   "kitchenItemCount": "{count, plural, =0{0 பொருட்கள்} =1{1 பொருள்} other{{count} பொருட்கள்}}",
   "kitchenTabInventory": "Kitchen",
@@ -132,7 +159,7 @@
   "unitPack": "பேக்",
 
   "recipesTitle": "Rescue",
-  "recipesItemsNeedAttention": "{count, plural, =0{எல்லாம் சரியாக உள்ளது} =1{1 பொருள் கவனம் தேவை} other{{count} பொருட்கள் கவனம் தேவை}}",
+  "recipesItemsNeedAttention": "{count, plural, =0{இன்று எதுவும் காலாவதியாகவில்லை} =1{1 பொருள் கவனம் தேவை} other{{count} பொருட்கள் கவனம் தேவை}}",
   "recipesSegmentForYou": "உங்களுக்காக",
   "recipesSegmentSaved": "சேமித்தவை",
   "recipesSearchHint": "Recipe தேடவும் அல்லது கேட்கவும்",

@@ -115,7 +115,7 @@ abstract class AppLocalizations {
   /// No description provided for @expiryDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'Expiry labels are approximate. If food looks, smells or tastes spoiled, do not eat it.'**
+  /// **'Expiry labels are approximate, check before use.'**
   String get expiryDisclaimer;
 
   /// No description provided for @navHome.
@@ -451,7 +451,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeSpeakIngredients.
   ///
   /// In en, this message translates to:
-  /// **'Speak your ingredients'**
+  /// **'Tap and speak your ingredients'**
   String get homeSpeakIngredients;
 
   /// No description provided for @homePulseTotal.
@@ -484,11 +484,59 @@ abstract class AppLocalizations {
   /// **'Scan'**
   String get homeActionScan;
 
+  /// No description provided for @homeActionShoppingList.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping list'**
+  String get homeActionShoppingList;
+
   /// No description provided for @homeActionGenerate.
   ///
   /// In en, this message translates to:
   /// **'Generate'**
   String get homeActionGenerate;
+
+  /// No description provided for @homeAttentionHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No items need attention} =1{1 item needs attention} other{{count} items need attention}}'**
+  String homeAttentionHeadline(int count);
+
+  /// No description provided for @homeStatusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get homeStatusExpired;
+
+  /// No description provided for @homeStatusToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get homeStatusToday;
+
+  /// No description provided for @homeStatusWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get homeStatusWeek;
+
+  /// No description provided for @homeStatusLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get homeStatusLater;
+
+  /// No description provided for @homeStatusNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'No date'**
+  String get homeStatusNoDate;
+
+  /// No description provided for @homeQuantityNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity not set'**
+  String get homeQuantityNotSet;
 
   /// No description provided for @homeExpiringSoon.
   ///
@@ -508,6 +556,18 @@ abstract class AppLocalizations {
   /// **'Today\'s rescue mission'**
   String get homeTodaysMission;
 
+  /// No description provided for @homeViewRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'View recipe'**
+  String get homeViewRecipe;
+
+  /// No description provided for @homeMissionDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {ingredients}, {minutes} min'**
+  String homeMissionDetails(String ingredients, int minutes);
+
   /// No description provided for @homeTipTitle.
   ///
   /// In en, this message translates to:
@@ -519,6 +579,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next tip'**
   String get homeNextTip;
+
+  /// No description provided for @homeTipDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Do'**
+  String get homeTipDo;
+
+  /// No description provided for @homeTipDont.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t'**
+  String get homeTipDont;
+
+  /// No description provided for @homeTipSpeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Read tip aloud'**
+  String get homeTipSpeak;
+
+  /// No description provided for @homeTipStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading'**
+  String get homeTipStop;
+
+  /// No description provided for @homeSpeechUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech is unavailable right now.'**
+  String get homeSpeechUnavailable;
+
+  /// No description provided for @homeSpeechError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the tip. Please try again.'**
+  String get homeSpeechError;
 
   /// No description provided for @kitchenItemCount.
   ///
@@ -811,7 +907,7 @@ abstract class AppLocalizations {
   /// No description provided for @recipesItemsNeedAttention.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{Everything looks on track} =1{1 item needs attention} other{{count} items need attention}}'**
+  /// **'{count, plural, =0{Nothing expires today} =1{1 item needs attention} other{{count} items need attention}}'**
   String recipesItemsNeedAttention(int count);
 
   /// No description provided for @recipesSegmentForYou.

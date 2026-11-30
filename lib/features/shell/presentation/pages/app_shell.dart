@@ -15,12 +15,12 @@ import 'home_page.dart';
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
 
-  static const List<Widget> _pages = <Widget>[
-    HomePage(),
-    KitchenPage(),
-    RecipesPage(),
-    InsightsPage(),
-    ProfilePage(),
+  static final List<Widget> _pages = <Widget>[
+    const HomePage(),
+    const KitchenPage(),
+    const RecipesPage(),
+    const InsightsPage(),
+    const ProfilePage(),
   ];
 
   @override

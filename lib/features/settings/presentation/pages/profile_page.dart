@@ -8,33 +8,26 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/constants/app_strings.dart';
-import '../../../../core/di/injection.dart';
-import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page_scaffold.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
-import '../../../../core/widgets/settings_tile.dart';
-import '../../../cooking/data/services/tts_service.dart';
 import '../../../ingredients/data/datasources/demo_ingredients.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
-import '../../../recipes/domain/entities/diet_tag.dart';
-import '../../domain/entities/cuisine_tag.dart';
+import '../../../insights/presentation/cubit/insights_cubit.dart';
 import '../../domain/entities/user_preferences.dart';
 import '../cubit/settings_cubit.dart';
 import '../cubit/settings_state.dart';
-
-/// Cooking skill levels shown in the Cooking Preferences section.
-enum _SkillLevel {
-  beginner('Beginner', 'Simple steps, basic techniques'),
-  intermediate('Intermediate', 'Comfortable with most recipes'),
-  advanced('Advanced', 'Confident with complex dishes');
-
-  const _SkillLevel(this.label, this.description);
-  final String label;
-  final String description;
-}
+import 'about_sub_page.dart';
+import 'ai_connection_sub_page.dart';
+import 'appearance_sub_page.dart';
+import 'data_privacy_sub_page.dart';
+import 'estimates_sub_page.dart';
+import 'food_preferences_sub_page.dart';
+import 'help_support_sub_page.dart';
+import 'household_sub_page.dart';
+import 'notifications_sub_page.dart';
+import 'voice_language_sub_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -44,42 +37,16 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  bool _isTestingSpeech = false;
-
-  // Note: UserPreferences has no allergy / skill-level fields yet, so these
-  // live in page state and reset on restart. Move them into UserPreferences
-  // to persist them through SettingsCubit.updatePreferences().
-  final Set<String> _allergies = <String>{};
-  _SkillLevel _skillLevel = _SkillLevel.beginner;
-
-  static const List<String> _allergyOptions = [
-    'Peanuts',
-    'Tree Nuts',
-    'Milk',
-    'Eggs',
-    'Shellfish',
-    'Fish',
-    'Soy',
-    'Wheat / Gluten',
-    'Sesame',
-  ];
-
   // ---------------------------------------------------------------------------
-  // Profile picture
+  // Profile picture (logic unchanged)
   // ---------------------------------------------------------------------------
 
   static const String _avatarFileName = 'profile_avatar.jpg';
   final ImagePicker _picker = ImagePicker();
 
-  /// Saved picture currently shown in the header.
   Uint8List? _avatarBytes;
-
-  /// Picture picked in the Edit Profile sheet but not saved yet.
   Uint8List? _pendingAvatar;
-
-  /// User tapped "Remove Photo" in the sheet but has not saved yet.
   bool _removeAvatarPending = false;
-
   bool _isPickingAvatar = false;
 
   bool get _hasPendingAvatarChange =>
@@ -103,12 +70,9 @@ class _ProfilePageState extends State<ProfilePage> {
         final bytes = await file.readAsBytes();
         if (mounted) setState(() => _avatarBytes = bytes);
       }
-    } catch (_) {
-      // No saved picture or storage unavailable: keep the default avatar.
-    }
+    } catch (_) {}
   }
 
-  /// Writes (or deletes) the pending picture. Returns false if saving failed.
   Future<bool> _saveAvatarChanges() async {
     if (!_hasPendingAvatarChange) return true;
     try {
@@ -154,7 +118,7 @@ class _ProfilePageState extends State<ProfilePage> {
         imageQuality: 85,
         preferredCameraDevice: CameraDevice.front,
       );
-      if (picked == null) return; // User cancelled.
+      if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       setState(() {
@@ -163,7 +127,6 @@ class _ProfilePageState extends State<ProfilePage> {
       });
       refreshSheet();
     } on PlatformException catch (e) {
-      // image_picker reports denied access as *_access_denied.
       if (e.code.contains('access_denied')) {
         final isCamera = source == ImageSource.camera;
         final openSettings = await _showPermissionDialog(
@@ -173,9 +136,9 @@ class _ProfilePageState extends State<ProfilePage> {
           title: isCamera ? 'Camera access is off' : 'Photo access is off',
           message: isCamera
               ? 'Camera access is turned off for RescueRecipe. Open App '
-                  'Settings ΓåÆ Permissions ΓåÆ Camera and choose Allow.'
+                  'Settings \u2192 Permissions \u2192 Camera and choose Allow.'
               : 'Photo access is turned off for RescueRecipe. Open App '
-                  'Settings ΓåÆ Permissions ΓåÆ Photos and choose Allow.',
+                  'Settings \u2192 Permissions \u2192 Photos and choose Allow.',
           primaryLabel: 'Open Settings',
         );
         if (openSettings) await openAppSettings();
@@ -189,15 +152,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  /// Camera-only permission flow. The gallery never calls this: it uses the
-  /// system photo picker, which needs no runtime permission.
-  ///
-  /// 1. Already granted ΓåÆ open the camera.
-  /// 2. Not granted yet ΓåÆ explain, then "Allow Camera" shows the Android
-  ///    permission prompt.
-  /// 3. Denied ΓåÆ explain again; "Allow Camera" retries the prompt.
-  /// 4. Permanently denied ("Don't allow" twice / "Don't ask again") ΓåÆ
-  ///    Android won't show the prompt any more, so guide to App Settings.
   Future<bool> _ensureCameraPermission() async {
     var status = await Permission.camera.status;
     if (status.isGranted || status.isLimited) return true;
@@ -209,8 +163,8 @@ class _ProfilePageState extends State<ProfilePage> {
           icon: Icons.no_photography_rounded,
           title: 'Camera access is off',
           message: 'Camera access is turned off for RescueRecipe, so Android '
-              'won\'t ask again.\n\nTo take a profile picture, open App '
-              'Settings ΓåÆ Permissions ΓåÆ Camera and choose Allow.\n\n'
+              "won't ask again.\n\nTo take a profile picture, open App "
+              'Settings \u2192 Permissions \u2192 Camera and choose Allow.\n\n'
               'You can still choose a picture from your gallery.',
           primaryLabel: 'Open Settings',
         );
@@ -222,7 +176,7 @@ class _ProfilePageState extends State<ProfilePage> {
         icon: Icons.photo_camera_rounded,
         title: wasDenied ? 'Camera access denied' : 'Allow camera access',
         message: wasDenied
-            ? 'RescueRecipe can\'t take a profile picture without camera '
+            ? "RescueRecipe can't take a profile picture without camera "
                 'access. Tap Allow Camera to try again, or choose a picture '
                 'from your gallery instead.'
             : 'RescueRecipe needs camera access to take your profile '
@@ -231,7 +185,6 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       if (!allow) return false;
 
-      // Shows the real Android/iOS permission prompt.
       status = await Permission.camera.request();
       if (status.isGranted || status.isLimited) return true;
       wasDenied = true;
@@ -239,8 +192,6 @@ class _ProfilePageState extends State<ProfilePage> {
     return false;
   }
 
-  /// Permission explanation dialog with "Not now" and a primary action.
-  /// Returns true when the primary action was tapped.
   Future<bool> _showPermissionDialog({
     required IconData icon,
     required String title,
@@ -276,8 +227,10 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         scrollable: true,
-        title: const Text('Couldn\'t load photo'),
-        content: const Text('Something went wrong while getting the picture. Please try again.'),
+        title: const Text("Couldn't load photo"),
+        content: const Text(
+          'Something went wrong while getting the picture. Please try again.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
@@ -288,38 +241,31 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  // Note: No user/account source exists in the app yet. Replace these with
-  // your auth user's data once available.
+  // TODO: Replace with your auth user's data once available.
   String get _displayName => 'Guest Chef';
   String get _email => 'Not signed in';
 
-  // Note: Wire these to your recipes / cooking / insights data sources.
-  // null renders as "ΓÇö".
-  int? get _savedRecipesCount => null;
-  int? get _cookingHistoryCount => null;
-  double? get _wasteReducedKg => null;
-
   // ---------------------------------------------------------------------------
-  // Existing actions (unchanged behaviour)
+  // Navigation
   // ---------------------------------------------------------------------------
 
-  Future<void> _testSpeech(double rate, {VoidCallback? refresh}) async {
-    if (_isTestingSpeech) return;
-    setState(() => _isTestingSpeech = true);
-    refresh?.call();
+  void _open(Widget page) {
+    final settings = context.read<SettingsCubit>();
+    final inventory = context.read<InventoryCubit>();
+    final insights = context.read<InsightsCubit>();
 
-    try {
-      final tts = sl<TtsService>();
-      await tts.setSpeechRate(rate);
-      await tts.speak("Hello! This is how I will read recipes for you.");
-    } catch (_) {
-      // Best effort in test environments
-    } finally {
-      if (mounted) {
-        setState(() => _isTestingSpeech = false);
-        refresh?.call();
-      }
-    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsCubit>.value(value: settings),
+            BlocProvider<InventoryCubit>.value(value: inventory),
+            BlocProvider<InsightsCubit>.value(value: insights),
+          ],
+          child: page,
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -342,17 +288,11 @@ class _ProfilePageState extends State<ProfilePage> {
               _buildProfileHeader(context),
               const SizedBox(height: AppSpacing.md),
               _buildDietarySection(context, prefs),
-              const SizedBox(height: AppSpacing.md),
-              _buildAllergiesSection(context),
-              const SizedBox(height: AppSpacing.md),
-              _buildCookingSection(context),
-              const SizedBox(height: AppSpacing.md),
+              _buildAllergySection(context, prefs),
+              _buildCookingSection(context, prefs),
               _buildActivitySection(context, prefs),
-              const SizedBox(height: AppSpacing.md),
               _buildSettingsSection(context, prefs),
-              const SizedBox(height: AppSpacing.md),
-              _buildAppAndDataSection(context, prefs),
-              const SizedBox(height: AppSpacing.md),
+              _buildAppDataSection(context, prefs),
               const ExpiryDisclaimer(),
               const SizedBox(height: AppSpacing.lg),
               _buildLogoutButton(context),
@@ -365,19 +305,50 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // ---------------------------------------------------------------------------
-  // 1. Profile header
+  // 1. Header: white card, avatar, name, email, Edit Profile
   // ---------------------------------------------------------------------------
 
   Widget _buildProfileHeader(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
-    return AppCard(
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              _AvatarView(bytes: _avatarBytes, size: 64),
+              GestureDetector(
+                onTap: () => _showEditProfileSheet(context),
+                child: Stack(
+                  children: [
+                    _AvatarView(bytes: _avatarBytes, size: 80),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: AppColors.orange,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.surface, width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -385,29 +356,29 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     Text(
                       _displayName,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Icon(
                           Icons.mail_outline_rounded,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             _email,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -418,11 +389,18 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Edit Profile',
-            icon: Icons.edit_rounded,
-            variant: AppButtonVariant.tonal,
-            expand: true,
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.orange,
+              foregroundColor: AppColors.ink,
+              minimumSize: const Size.fromHeight(50),
+              shape: const StadiumBorder(),
+            ),
+            icon: const Icon(Icons.edit_rounded, size: 20),
+            label: const Text(
+              'Edit Profile',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+            ),
             onPressed: () => _showEditProfileSheet(context),
           ),
         ],
@@ -431,160 +409,125 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Dietary preferences
+  // 2. Dietary Preferences
   // ---------------------------------------------------------------------------
 
   Widget _buildDietarySection(BuildContext context, UserPreferences prefs) {
-    return SettingsSection(
+    return _SectionCard(
       title: 'Dietary Preferences',
       children: [
-        SettingsTile(
+        _SettingRow(
           icon: Icons.restaurant_rounded,
           title: 'Food Preference',
           subtitle: prefs.diet.displayName,
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Food Preference',
-            builder: (sheetCtx) => _settingsBuilder(
-              (prefs) => _dietChips(sheetCtx, prefs),
-            ),
-          ),
+          onTap: () => _open(const FoodPreferencesSubPage()),
         ),
-        SettingsTile(
+        _SettingRow(
           icon: Icons.ramen_dining_rounded,
           title: 'Cuisine Style',
-          subtitle: prefs.cuisine.displayName,
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Cuisine Style',
-            builder: (sheetCtx) => _settingsBuilder(
-              (prefs) => _cuisineChips(sheetCtx, prefs),
-            ),
-          ),
+          // TODO: if UserPreferences has a cuisine field, show it here
+          // (e.g. prefs.cuisine.displayName).
+          subtitle: 'Choose your favourite cuisines',
+          onTap: () => _open(const FoodPreferencesSubPage()),
         ),
       ],
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Food allergies
+  // 3. Food Allergies
   // ---------------------------------------------------------------------------
 
-  Widget _buildAllergiesSection(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SettingsSection(
+  Widget _buildAllergySection(BuildContext context, UserPreferences prefs) {
+    final allergens = prefs.allergens;
+    return _SectionCard(
       title: 'Food Allergies',
       children: [
-        SettingsTile(
+        _SettingRow(
           icon: Icons.warning_amber_rounded,
           title: 'Foods to Avoid',
-          subtitle: _allergies.isEmpty
+          subtitle: allergens.isEmpty
               ? 'No allergies added'
-              : '${_allergies.length} selected',
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Food Allergies',
-            builder: (sheetCtx) => StatefulBuilder(
-              builder: (ctx, setSheet) =>
-                  _allergyChips(() => setSheet(() {})),
-            ),
-          ),
-          bottomControl: _allergies.isEmpty
-              ? null
-              : Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: _allergies
-                      .map(
-                        (a) => Chip(
-                          label: Text(a),
-                          avatar: const Icon(
-                            Icons.block_rounded,
-                            size: 16,
-                            color: AppColors.critical,
-                          ),
-                          labelStyle: theme.textTheme.labelMedium,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      )
-                      .toList(),
-                ),
+              : allergens.join(', '),
+          onTap: () => _open(const FoodPreferencesSubPage()),
         ),
       ],
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Cooking preferences
+  // 4. Cooking Preferences
   // ---------------------------------------------------------------------------
 
-  Widget _buildCookingSection(BuildContext context) {
-    return SettingsSection(
+  Widget _buildCookingSection(BuildContext context, UserPreferences prefs) {
+    return _SectionCard(
       title: 'Cooking Preferences',
       children: [
-        SettingsTile(
+        _SettingRow(
           icon: Icons.soup_kitchen_rounded,
           title: 'Skill Level',
-          subtitle: _skillLevel.label,
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Cooking Skill Level',
-            builder: (sheetCtx) => StatefulBuilder(
-              builder: (ctx, setSheet) =>
-                  _skillOptions(() => setSheet(() {})),
-            ),
-          ),
+          subtitle: '${prefs.cookingSkill.label} \u00B7 '
+              '${prefs.spiceLevel.label} spice',
+          onTap: () => _open(const FoodPreferencesSubPage()),
+        ),
+        _SettingRow(
+          icon: Icons.people_outline_rounded,
+          title: 'Household & Portions',
+          subtitle: '${prefs.householdSize} '
+              '${prefs.householdSize == 1 ? 'person' : 'people'} \u00B7 '
+              '${prefs.defaultServings} servings',
+          onTap: () => _open(const HouseholdSubPage()),
         ),
       ],
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 5. My activity
+  // 5. My Activity: three separate rounded cards (live from InsightsCubit)
   // ---------------------------------------------------------------------------
 
   Widget _buildActivitySection(BuildContext context, UserPreferences prefs) {
-    String count(int? v) => v == null ? 'ΓÇö' : '$v';
-    final waste = _wasteReducedKg == null
-        ? 'ΓÇö'
-        : '${_wasteReducedKg!.toStringAsFixed(1)} kg';
+    final summary = context.watch<InsightsCubit>().state.summary;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _SectionLabel('My Activity'),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _ActivityStat(
-                  icon: Icons.bookmark_rounded,
-                  value: count(_savedRecipesCount),
-                  label: 'Saved Recipes',
-                ),
+    final rescued = summary == null ? '\u2014' : '${summary.rescuedCount}';
+    final streak = summary == null ? '\u2014' : '${summary.currentStreak}';
+    final saved = summary == null
+        ? '\u2014'
+        : '${prefs.currencySymbol}'
+            '${summary.estimatedMoneySaved.toStringAsFixed(0)}';
+
+    return _SectionBlock(
+      title: 'My Activity',
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _ActivityCard(
+                icon: Icons.eco_rounded,
+                value: rescued,
+                label: 'Items\nRescued',
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _ActivityStat(
-                  icon: Icons.history_rounded,
-                  value: count(_cookingHistoryCount),
-                  label: 'Cooking History',
-                ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _ActivityCard(
+                icon: Icons.local_fire_department_rounded,
+                value: streak,
+                label: 'Day\nStreak',
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _ActivityStat(
-                  icon: Icons.eco_rounded,
-                  value: waste,
-                  label: 'Food Waste Reduced',
-                ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _ActivityCard(
+                icon: Icons.savings_rounded,
+                value: saved,
+                label: 'Est.\nSaved',
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -594,158 +537,124 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildSettingsSection(BuildContext context, UserPreferences prefs) {
     final cubit = context.read<SettingsCubit>();
+    final time = '${prefs.notifyHour.toString().padLeft(2, '0')}:'
+        '${prefs.notifyMinute.toString().padLeft(2, '0')}';
 
-    return SettingsSection(
+    return _SectionCard(
       title: 'Settings',
       children: [
-        SettingsTile(
+        _SettingRow(
           icon: Icons.notifications_active_rounded,
           title: 'Notifications',
           subtitle: prefs.notificationsEnabled
-              ? 'Daily expiry alerts at ${_formatTime(prefs.notifyHour, prefs.notifyMinute)}'
+              ? 'Daily expiry alerts at $time'
               : 'Expiry alerts are off',
           trailing: Switch(
             value: prefs.notificationsEnabled,
             activeTrackColor: AppColors.orange,
-            onChanged: (val) {
-              cubit.updatePreferences(prefs.copyWith(notificationsEnabled: val));
-            },
-          ),
-          onTap: prefs.notificationsEnabled
-              ? () => _showSheet(
-                    title: 'Notifications',
-                    builder: (sheetCtx) => _settingsBuilder(
-                      (prefs) => _notificationOptions(sheetCtx, prefs),
-                    ),
-                  )
-              : null,
-        ),
-        SettingsTile(
-          icon: Icons.translate_rounded,
-          title: context.l10n.profileAppLanguage,
-          subtitle: prefs.appLanguage.nativeName,
-          trailing: DropdownButton<AppLanguage>(
-            value: prefs.appLanguage,
-            underline: const SizedBox.shrink(),
-            items: AppLanguage.values
-                .map(
-                  (lang) => DropdownMenuItem(
-                    value: lang,
-                    child: Text(lang.nativeName),
-                  ),
-                )
-                .toList(),
-            onChanged: (val) {
-              if (val != null) {
-                cubit.updateAppLanguage(val);
-              }
-            },
-          ),
-        ),
-        SettingsTile(
-          icon: Icons.language_rounded,
-          title: 'Language',
-          subtitle: 'Voice recognition accent',
-          trailing: DropdownButton<String>(
-            value: prefs.speechLocale,
-            underline: const SizedBox.shrink(),
-            // Keep the menu inside the visible area on short screens; it
-            // scrolls when the options don't fit.
-            menuMaxHeight: MediaQuery.sizeOf(context).height * 0.5,
-            items: const [
-              DropdownMenuItem(value: 'en_IN', child: Text('English (India)')),
-              DropdownMenuItem(value: 'en_US', child: Text('English (US)')),
-              DropdownMenuItem(value: 'en_GB', child: Text('English (UK)')),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                cubit.updatePreferences(prefs.copyWith(speechLocale: val));
-              }
-            },
-          ),
-        ),
-        SettingsTile(
-          icon: Icons.privacy_tip_rounded,
-          title: 'Privacy Policy',
-          subtitle: 'How your data is used',
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showPrivacyPolicy(context),
-        ),
-      ],
-    );
-  }
-
-  /// All previously existing settings, kept working behind compact rows.
-  Widget _buildAppAndDataSection(BuildContext context, UserPreferences prefs) {
-    final themeLabel = switch (prefs.themeMode) {
-      ThemeMode.system => 'System default',
-      ThemeMode.light => 'Light',
-      ThemeMode.dark => 'Dark',
-    };
-
-    return SettingsSection(
-      title: 'App & Data',
-      children: [
-        SettingsTile(
-          icon: Icons.palette_rounded,
-          title: 'Appearance',
-          subtitle: themeLabel,
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Appearance',
-            builder: (sheetCtx) => _settingsBuilder(_themeSelector),
-          ),
-        ),
-        SettingsTile(
-          icon: Icons.record_voice_over_rounded,
-          title: 'Voice & Read Aloud',
-          subtitle: 'Speed ${(prefs.speechRate * 2).toStringAsFixed(1)}x',
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Voice & Read Aloud',
-            builder: (sheetCtx) => StatefulBuilder(
-              builder: (ctx, setSheet) => _settingsBuilder(
-                (prefs) => _speechOptions(ctx, prefs, () {
-                  if (ctx.mounted) setSheet(() {});
-                }),
-              ),
+            onChanged: (val) => cubit.updatePreferences(
+              prefs.copyWith(notificationsEnabled: val),
             ),
           ),
+          onTap: () => _open(const NotificationsSubPage()),
         ),
-        SettingsTile(
-          icon: Icons.currency_exchange_rounded,
-          title: 'Currency Symbol',
-          subtitle: 'Used for estimated savings ┬╖ ${prefs.currencySymbol}',
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Currency Symbol',
-            builder: (sheetCtx) =>
-                _settingsBuilder((prefs) => _currencyChips(sheetCtx, prefs)),
-          ),
+        _SettingRow(
+          icon: Icons.language_rounded,
+          title: 'Language',
+          subtitle: '${prefs.appLanguage.nativeName} \u00B7 '
+              'Voice: ${prefs.voiceInputLanguage.label}',
+          onTap: () => _open(const VoiceLanguageSubPage()),
         ),
-        SettingsTile(
-          icon: Icons.storage_rounded,
-          title: 'Data & Storage',
-          subtitle: 'Load demo data or clear local data',
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showSheet(
-            title: 'Data & Storage',
-            builder: _dataControls,
-          ),
-        ),
-        SettingsTile(
-          icon: Icons.info_outline_rounded,
-          title: 'About ${AppStrings.appName}',
-          subtitle: 'Version 1.0.0',
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _showAbout(context),
+        _SettingRow(
+          icon: Icons.shield_rounded,
+          title: 'Privacy Policy',
+          subtitle: 'How your data is used',
+          onTap: () => _open(const DataPrivacySubPage()),
         ),
       ],
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 7. Logout
+  // 7. App & Data
+  // ---------------------------------------------------------------------------
+
+  Widget _buildAppDataSection(BuildContext context, UserPreferences prefs) {
+    final themeLabel = switch (prefs.themeMode) {
+      ThemeMode.system => 'System default',
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+    };
+
+    return _SectionCard(
+      title: 'App & Data',
+      children: [
+        _SettingRow(
+          icon: Icons.palette_rounded,
+          title: 'Appearance',
+          subtitle: themeLabel,
+          onTap: () => _open(const AppearanceSubPage()),
+        ),
+        _SettingRow(
+          icon: Icons.record_voice_over_rounded,
+          title: 'Voice & Read Aloud',
+          subtitle: 'Voice input and spoken guidance',
+          onTap: () => _open(const VoiceLanguageSubPage()),
+        ),
+        _SettingRow(
+          icon: Icons.currency_exchange_rounded,
+          title: 'Currency Symbol',
+          subtitle: 'Used for estimated savings \u00B7 ${prefs.currencySymbol}',
+          onTap: () => _open(const EstimatesSubPage()),
+        ),
+        _SettingRow(
+          icon: Icons.auto_awesome_rounded,
+          title: 'AI & Connection',
+          subtitle: prefs.allowAiIllustration
+              ? 'Gemini \u00B7 AI illustrations on'
+              : 'Gemini \u00B7 AI illustrations off',
+          onTap: () => _open(const AiConnectionSubPage()),
+        ),
+        _SettingRow(
+          icon: Icons.storage_rounded,
+          title: 'Data & Storage',
+          subtitle: 'Export, delete and privacy details',
+          onTap: () => _open(const DataPrivacySubPage()),
+        ),
+        _SettingRow(
+          icon: Icons.download_rounded,
+          title: 'Load Demo Data',
+          subtitle: 'Fill your kitchen with sample ingredients',
+          onTap: _loadDemoData,
+        ),
+        _SettingRow(
+          icon: Icons.help_outline_rounded,
+          title: 'Help & Support',
+          subtitle: 'Voice commands, FAQ and feedback',
+          onTap: () => _open(const HelpSupportSubPage()),
+        ),
+        _SettingRow(
+          icon: Icons.info_outline_rounded,
+          title: 'About ${AppStrings.appName}',
+          subtitle: 'Version 1.0.0',
+          onTap: () => _open(const AboutSubPage()),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _loadDemoData() async {
+    final inventoryCubit = context.read<InventoryCubit>();
+    final items = DemoIngredients.load();
+    await inventoryCubit.addMany(items);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Loaded ${items.length} demo ingredients.')),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. Logout
   // ---------------------------------------------------------------------------
 
   Widget _buildLogoutButton(BuildContext context) {
@@ -757,10 +666,8 @@ class _ProfilePageState extends State<ProfilePage> {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.critical,
           side: BorderSide(color: AppColors.critical.withValues(alpha: 0.5)),
-          minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
+          minimumSize: const Size.fromHeight(52),
+          shape: const StadiumBorder(),
         ),
         onPressed: () => _confirmLogout(context),
       ),
@@ -773,7 +680,9 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (dialogCtx) => AlertDialog(
         scrollable: true,
         title: const Text('Log out?'),
-        content: const Text('You will need to sign in again to access your account.'),
+        content: const Text(
+          'You will need to sign in again to access your account.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
@@ -792,8 +701,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  /// Note: Call your auth sign-out here (e.g. AuthCubit.signOut()) and let
-  /// your existing navigation/auth guard route back to the login screen.
+  /// TODO: Call your auth sign-out here.
   void _onLogout(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Sign-in is not connected yet.')),
@@ -801,24 +709,13 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // ---------------------------------------------------------------------------
-  // Sheets & dialogs
+  // Edit profile (photo) sheet (unchanged)
   // ---------------------------------------------------------------------------
 
-  /// Shared bottom sheet used by every selector on this page.
-  ///
-  /// - Height is capped at 90% of the space left above the keyboard, and the
-  ///   body scrolls when its content is taller than that.
-  /// - `useSafeArea` only protects the top/sides, so the bottom system
-  ///   navigation / gesture bar is handled by an inner bottom-only SafeArea.
-  /// - Keyboard insets lift the whole sheet (title, body and footer).
-  /// - An optional [footer] stays pinned below the scrolling body so primary
-  ///   actions are always reachable.
-  Future<void> _showSheet({
-    required String title,
-    required WidgetBuilder builder,
-    WidgetBuilder? footer,
-  }) {
-    return showModalBottomSheet<void>(
+  Future<void> _showEditProfileSheet(BuildContext context) async {
+    _discardAvatarChanges();
+
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -827,7 +724,6 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (sheetCtx) {
         final theme = Theme.of(sheetCtx);
         final mq = MediaQuery.of(sheetCtx);
-        final availableHeight = mq.size.height - mq.viewInsets.bottom;
 
         return AnimatedPadding(
           duration: const Duration(milliseconds: 150),
@@ -835,122 +731,69 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
           child: SafeArea(
             top: false,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: availableHeight * 0.9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    child: Text(
-                      title,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+            child: StatefulBuilder(
+              builder: (ctx, setSheet) {
+                void refresh() {
+                  if (ctx.mounted) setSheet(() {});
+                }
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.md,
+                    AppSpacing.lg,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        0,
-                        AppSpacing.md,
-                        footer == null ? AppSpacing.lg : AppSpacing.md,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Edit Profile',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      child: builder(sheetCtx),
-                    ),
+                      const SizedBox(height: AppSpacing.md),
+                      _avatarEditor(ctx, refresh),
+                      const SizedBox(height: AppSpacing.lg),
+                      AppButton(
+                        label: 'Save',
+                        icon: Icons.check_rounded,
+                        expand: true,
+                        onPressed: () async {
+                          final hadPhotoChange = _hasPendingAvatarChange;
+                          final saved = await _saveAvatarChanges();
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                          if (!mounted) return;
+                          if (!saved) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Couldn't save your profile picture. "
+                                  'Please try again.',
+                                ),
+                              ),
+                            );
+                          } else if (hadPhotoChange) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Profile picture updated.'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
                   ),
-                  if (footer != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        0,
-                        AppSpacing.md,
-                        AppSpacing.lg,
-                      ),
-                      child: footer(sheetCtx),
-                    ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         );
       },
     );
-  }
 
-  /// Rebuilds sheet content from the page's SettingsCubit so sheets stay in
-  /// sync without needing their own providers.
-  Widget _settingsBuilder(Widget Function(UserPreferences prefs) build) {
-    return BlocBuilder<SettingsCubit, SettingsState>(
-      bloc: context.read<SettingsCubit>(),
-      builder: (_, state) => build(state.preferences),
-    );
-  }
-
-  Future<void> _showEditProfileSheet(BuildContext context) async {
-    _discardAvatarChanges();
-
-    await _showSheet(
-      title: 'Edit Profile',
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (ctx, setSheet) {
-          void refresh() {
-            if (ctx.mounted) setSheet(() {});
-          }
-
-          return _settingsBuilder(
-            (prefs) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _SheetLabel('Profile Picture'),
-                _avatarEditor(ctx, refresh),
-                const SizedBox(height: AppSpacing.md),
-                const _SheetLabel('Food Preference'),
-                _dietChips(ctx, prefs),
-                const SizedBox(height: AppSpacing.md),
-                const _SheetLabel('Cuisine Style'),
-                _cuisineChips(ctx, prefs),
-                const SizedBox(height: AppSpacing.md),
-                const _SheetLabel('Food Allergies'),
-                _allergyChips(refresh),
-                const SizedBox(height: AppSpacing.md),
-                const _SheetLabel('Cooking Skill Level'),
-                _skillOptions(refresh),
-              ],
-            ),
-          );
-        },
-      ),
-      footer: (sheetCtx) => AppButton(
-        label: 'Save',
-        icon: Icons.check_rounded,
-        expand: true,
-        onPressed: () async {
-          final hadPhotoChange = _hasPendingAvatarChange;
-          final saved = await _saveAvatarChanges();
-          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-          if (!mounted) return;
-          if (!saved) {
-            ScaffoldMessenger.of(this.context).showSnackBar(
-              const SnackBar(
-                content: Text('Couldn\'t save your profile picture. Please try again.'),
-              ),
-            );
-          } else if (hadPhotoChange) {
-            ScaffoldMessenger.of(this.context).showSnackBar(
-              const SnackBar(content: Text('Profile picture updated.')),
-            );
-          }
-        },
-      ),
-    );
-
-    // Sheet dismissed without saving: drop any unsaved photo change.
     if (mounted) _discardAvatarChanges();
   }
 
@@ -1009,400 +852,215 @@ class _ProfilePageState extends State<ProfilePage> {
       ],
     );
   }
-
-  void _showPrivacyPolicy(BuildContext context) {
-    // Note: Replace with a link to your published privacy policy if you have one.
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        scrollable: true,
-        icon: const Icon(Icons.privacy_tip_rounded),
-        title: const Text('Privacy Policy'),
-        content: const Text(
-          'Your ingredient inventory and preferences are stored on this device.\n\n'
-          'When you use AI features, your requests are sent to Google Gemini to '
-          'generate suggestions.\n\n'
-          'You can delete all locally stored data at any time from '
-          'App & Data ΓåÆ Data & Storage.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAbout(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        scrollable: true,
-        icon: const Icon(Icons.restaurant_menu_rounded, color: AppColors.orange),
-        title: const Text('${AppStrings.appName} v1.0.0'),
-        content: const Text(
-          'Speak your ingredients, rescue your food, reduce food waste.\n\n'
-          'ΓÇó AI suggestions are intended for inspiration only and do not constitute food safety advice.\n'
-          'ΓÇó Savings amounts and streaks are illustrative estimates and game mechanics.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showClearConfirmation(BuildContext context) {
-    final settingsCubit = context.read<SettingsCubit>();
-    final inventoryCubit = context.read<InventoryCubit>();
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        scrollable: true,
-        title: const Text('Clear All Data?'),
-        content: const Text(
-          'This will permanently delete all your inventory items and reset settings. This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.critical,
-            ),
-            onPressed: () {
-              Navigator.of(dialogCtx).pop();
-              settingsCubit.clearAll();
-              inventoryCubit.loadIngredients();
-            },
-            child: const Text('Delete Everything'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Reusable editors
-  // ---------------------------------------------------------------------------
-
-  Widget _dietChips(BuildContext ctx, UserPreferences prefs) {
-    final cubit = context.read<SettingsCubit>();
-    return Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
-      children: DietTag.values.map((tag) {
-        return _choiceChip(
-          ctx,
-          label: tag.displayName,
-          selected: prefs.diet == tag,
-          onSelected: () => cubit.updatePreferences(prefs.copyWith(diet: tag)),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _cuisineChips(BuildContext ctx, UserPreferences prefs) {
-    final cubit = context.read<SettingsCubit>();
-    return Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
-      children: CuisineTag.values.map((cuisine) {
-        return _choiceChip(
-          ctx,
-          label: cuisine.displayName,
-          selected: prefs.cuisine == cuisine,
-          onSelected: () =>
-              cubit.updatePreferences(prefs.copyWith(cuisine: cuisine)),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _currencyChips(BuildContext ctx, UserPreferences prefs) {
-    final cubit = context.read<SettingsCubit>();
-    const currencies = ['Γé╣', '\$', 'Γé¼', '┬ú'];
-    return Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
-      children: currencies.map((curr) {
-        return _choiceChip(
-          ctx,
-          label: curr,
-          selected: prefs.currencySymbol == curr,
-          onSelected: () =>
-              cubit.updatePreferences(prefs.copyWith(currencySymbol: curr)),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _choiceChip(
-    BuildContext ctx, {
-    required String label,
-    required bool selected,
-    required VoidCallback onSelected,
-  }) {
-    final theme = Theme.of(ctx);
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      selectedColor: AppColors.orange,
-      labelStyle: TextStyle(
-        color: selected ? theme.colorScheme.onPrimary : null,
-        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-      ),
-      onSelected: (value) {
-        if (value) onSelected();
-      },
-    );
-  }
-
-  Widget _allergyChips(VoidCallback refreshSheet) {
-    return Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
-      children: _allergyOptions.map((allergy) {
-        final selected = _allergies.contains(allergy);
-        return FilterChip(
-          label: Text(allergy),
-          selected: selected,
-          selectedColor: AppColors.critical.withValues(alpha: 0.15),
-          checkmarkColor: AppColors.critical,
-          onSelected: (value) {
-            setState(() {
-              value ? _allergies.add(allergy) : _allergies.remove(allergy);
-            });
-            refreshSheet();
-          },
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _skillOptions(VoidCallback refreshSheet) {
-    return SettingsSection(
-      children: _SkillLevel.values.map((level) {
-        final selected = _skillLevel == level;
-        return SettingsTile(
-          icon: Icons.local_dining_rounded,
-          title: level.label,
-          subtitle: level.description,
-          trailing: Icon(
-            selected
-                ? Icons.radio_button_checked_rounded
-                : Icons.radio_button_off_rounded,
-            color: selected ? AppColors.orange : null,
-          ),
-          onTap: () {
-            setState(() => _skillLevel = level);
-            refreshSheet();
-          },
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _notificationOptions(BuildContext ctx, UserPreferences prefs) {
-    final cubit = context.read<SettingsCubit>();
-    return SettingsSection(
-      children: [
-        SettingsTile(
-          icon: Icons.access_time_rounded,
-          title: 'Alert Time',
-          subtitle: _formatTime(prefs.notifyHour, prefs.notifyMinute),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () async {
-            final picked = await showTimePicker(
-              context: ctx,
-              initialTime: TimeOfDay(
-                hour: prefs.notifyHour,
-                minute: prefs.notifyMinute,
-              ),
-            );
-            if (picked != null) {
-              cubit.updatePreferences(prefs.copyWith(
-                notifyHour: picked.hour,
-                notifyMinute: picked.minute,
-              ));
-            }
-          },
-        ),
-        SettingsTile(
-          icon: Icons.event_rounded,
-          title: 'Alert Day Before Expiry',
-          trailing: Switch(
-            value: prefs.notifyDayBefore,
-            activeTrackColor: AppColors.orange,
-            onChanged: (val) {
-              cubit.updatePreferences(prefs.copyWith(notifyDayBefore: val));
-            },
-          ),
-        ),
-        SettingsTile(
-          icon: Icons.today_rounded,
-          title: 'Alert On Expiry Day',
-          trailing: Switch(
-            value: prefs.notifyOnExpiryDay,
-            activeTrackColor: AppColors.orange,
-            onChanged: (val) {
-              cubit.updatePreferences(prefs.copyWith(notifyOnExpiryDay: val));
-            },
-          ),
-        ),
-        SettingsTile(
-          icon: Icons.admin_panel_settings_rounded,
-          title: 'Device Permissions',
-          subtitle: 'If alerts fail to fire, verify notification permissions.',
-          trailing: TextButton(
-            onPressed: () => openAppSettings(),
-            child: const Text('Open'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _themeSelector(UserPreferences prefs) {
-    final cubit = context.read<SettingsCubit>();
-    return SizedBox(
-      width: double.infinity,
-      child: SegmentedButton<ThemeMode>(
-        segments: const [
-          ButtonSegment(
-            value: ThemeMode.system,
-            label: Text('System'),
-            icon: Icon(Icons.brightness_auto_rounded),
-          ),
-          ButtonSegment(
-            value: ThemeMode.light,
-            label: Text('Light'),
-            icon: Icon(Icons.light_mode_rounded),
-          ),
-          ButtonSegment(
-            value: ThemeMode.dark,
-            label: Text('Dark'),
-            icon: Icon(Icons.dark_mode_rounded),
-          ),
-        ],
-        selected: {prefs.themeMode},
-        onSelectionChanged: (selected) {
-          cubit.updatePreferences(prefs.copyWith(themeMode: selected.first));
-        },
-      ),
-    );
-  }
-
-  Widget _speechOptions(
-    BuildContext ctx,
-    UserPreferences prefs,
-    VoidCallback refreshSheet,
-  ) {
-    final theme = Theme.of(ctx);
-    final cubit = context.read<SettingsCubit>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Pace used when reciting cooking steps',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        Row(
-          children: [
-            Text('Slow', style: theme.textTheme.bodySmall),
-            Expanded(
-              child: Slider(
-                value: prefs.speechRate,
-                min: 0.3,
-                max: 0.8,
-                divisions: 5,
-                label: '${(prefs.speechRate * 2).toStringAsFixed(1)}x',
-                activeColor: AppColors.orange,
-                onChanged: (val) {
-                  cubit.updatePreferences(prefs.copyWith(speechRate: val));
-                },
-              ),
-            ),
-            Text('Fast', style: theme.textTheme.bodySmall),
-          ],
-        ),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            AppButton(
-              label: _isTestingSpeech ? 'Speaking...' : 'Test Voice',
-              variant: AppButtonVariant.outlined,
-              icon: Icons.volume_up_rounded,
-              loading: _isTestingSpeech,
-              onPressed: () =>
-                  _testSpeech(prefs.speechRate, refresh: refreshSheet),
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.settings_voice_rounded, size: AppSizes.iconSm),
-              label: const Text('Voice Settings'),
-              onPressed: () => sl<TtsService>().openVoiceSettings(),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _dataControls(BuildContext sheetCtx) {
-    final inventoryCubit = context.read<InventoryCubit>();
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      children: [
-        AppButton(
-          label: 'Load Demo Data',
-          variant: AppButtonVariant.outlined,
-          icon: Icons.download_rounded,
-          onPressed: () async {
-            final items = DemoIngredients.load();
-            await inventoryCubit.addMany(items);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Loaded ${items.length} demo ingredients.')),
-              );
-            }
-          },
-        ),
-        AppButton(
-          label: 'Clear All My Data',
-          variant: AppButtonVariant.outlined,
-          icon: Icons.delete_forever_rounded,
-          onPressed: () {
-            Navigator.of(sheetCtx).pop();
-            _showClearConfirmation(context);
-          },
-        ),
-      ],
-    );
-  }
-
-  String _formatTime(int hour, int minute) =>
-      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 }
 
 // -----------------------------------------------------------------------------
-// Small private widgets (page-local, not shared)
+// Private widgets (page-local, no dependency on settings_tile.dart)
 // -----------------------------------------------------------------------------
 
-/// Circular profile avatar: the saved photo, or the default person icon.
-/// Uses the same orange tint and ring as the original header avatar.
+/// Orange section label above any block.
+class _SectionBlock extends StatelessWidget {
+  const _SectionBlock({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.xs,
+              bottom: AppSpacing.xs,
+              top: AppSpacing.xs,
+            ),
+            child: Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: AppColors.orange,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Section label + one rounded card that holds [_SettingRow]s with dividers.
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return _SectionBlock(
+      title: title,
+      child: Material(
+        color: scheme.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 56,
+                  endIndent: AppSpacing.md,
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                ),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Plain icon, title + subtitle, and a chevron (or custom trailing).
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 14,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 26, color: scheme.onSurfaceVariant),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            trailing ??
+                Icon(Icons.chevron_right_rounded, color: scheme.onSurface),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of the three separate cards under "My Activity".
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: AppSpacing.md,
+        horizontal: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.orange.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: AppColors.orange, size: 22),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Circular profile avatar: saved photo, or the default person icon.
 class _AvatarView extends StatelessWidget {
   const _AvatarView({required this.bytes, required this.size});
 
@@ -1439,105 +1097,6 @@ class _AvatarView extends StatelessWidget {
               fit: BoxFit.cover,
               gaplessPlayback: true,
             ),
-    );
-  }
-}
-
-/// Matches the title style used by [SettingsSection].
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpacing.xs,
-        bottom: AppSpacing.xs,
-        top: AppSpacing.sm,
-      ),
-      child: Text(
-        text,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetLabel extends StatelessWidget {
-  const _SheetLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-      ),
-    );
-  }
-}
-
-class _ActivityStat extends StatelessWidget {
-  const _ActivityStat({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AppCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.md,
-        horizontal: AppSpacing.sm,
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: AppColors.orange.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: AppColors.orange, size: AppSizes.iconSm),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

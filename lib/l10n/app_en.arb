@@ -2,7 +2,7 @@
   "@@locale": "en",
   "appName": "RescueRecipe",
   "appTagline": "Speak. Rescue. Cook.",
-  "expiryDisclaimer": "Expiry labels are approximate. If food looks, smells or tastes spoiled, do not eat it.",
+  "expiryDisclaimer": "Expiry labels are approximate, check before use.",
 
   "navHome": "Home",
   "navKitchen": "Kitchen",
@@ -75,18 +75,45 @@
     }
   },
   "homeHeroQuestion": "What food needs rescuing today?",
-  "homeSpeakIngredients": "Speak your ingredients",
+  "homeSpeakIngredients": "Tap and speak your ingredients",
   "homePulseTotal": "in your kitchen",
   "homePulseExpiring": "need action today",
   "homePulseRecipes": "you can cook",
   "homeActionAdd": "Add",
   "homeActionScan": "Scan",
+  "homeActionShoppingList": "Shopping list",
   "homeActionGenerate": "Generate",
+  "homeAttentionHeadline": "{count, plural, =0{No items need attention} =1{1 item needs attention} other{{count} items need attention}}",
+  "@homeAttentionHeadline": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "homeStatusExpired": "Expired",
+  "homeStatusToday": "Today",
+  "homeStatusWeek": "This week",
+  "homeStatusLater": "Later",
+  "homeStatusNoDate": "No date",
+  "homeQuantityNotSet": "Quantity not set",
   "homeExpiringSoon": "Expiring soon",
   "homeUseNow": "Use now",
   "homeTodaysMission": "Today's rescue mission",
+  "homeViewRecipe": "View recipe",
+  "homeMissionDetails": "Uses {ingredients}, {minutes} min",
+  "@homeMissionDetails": {
+    "placeholders": {
+      "ingredients": { "type": "String" },
+      "minutes": { "type": "int" }
+    }
+  },
   "homeTipTitle": "Kitchen tip",
   "homeNextTip": "Next tip",
+  "homeTipDo": "Do",
+  "homeTipDont": "Don't",
+  "homeTipSpeak": "Read tip aloud",
+  "homeTipStop": "Stop reading",
+  "homeSpeechUnavailable": "Speech is unavailable right now.",
+  "homeSpeechError": "Could not read the tip. Please try again.",
 
   "kitchenItemCount": "{count, plural, =0{0 items} =1{1 item} other{{count} items}}",
   "@kitchenItemCount": {
@@ -162,7 +189,7 @@
   "unitPack": "pack",
 
   "recipesTitle": "Rescue",
-  "recipesItemsNeedAttention": "{count, plural, =0{Everything looks on track} =1{1 item needs attention} other{{count} items need attention}}",
+  "recipesItemsNeedAttention": "{count, plural, =0{Nothing expires today} =1{1 item needs attention} other{{count} items need attention}}",
   "@recipesItemsNeedAttention": {
     "placeholders": {
       "count": { "type": "int" }

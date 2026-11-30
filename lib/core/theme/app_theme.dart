@@ -90,6 +90,7 @@ abstract final class AppSpacing {
 abstract final class AppRadius {
   static const double sm = 8;
   static const double md = 12;
+  static const double missionThumb = 14;
   static const double lg = 20;
   static const double xl = 28;
   static const double pill = 999;
@@ -110,6 +111,27 @@ abstract final class AppSizes {
   static const double skeletonCard = 88;
   static const double emptyMaxWidth = 360;
   static const double maxContentWidth = 1100;
+  static const double homeHeroHeight = 236;
+  static const double homeHeroRings = 100;
+  static const double homeHeroIconButton = 48;
+  static const double homeMicButton = 84;
+  static const double homeMicIcon = 36;
+  static const double homeQuickActionHeight = 88;
+  static const double homeQuickActionIcon = 44;
+  static const double homeExpiryCardHeight = 180;
+  static const double homeExpiryScaleHeight = 96;
+  static const double homeExpiryCardWidthFactor = 0.9;
+  static const double homeExpiryRing = 44;
+  static const double homeMissionPhoto = 64;
+  static const double homeTipIllustration = 64;
+  static const double homeTipStackBreakpoint = 360;
+  static const double homePulseSkeletonHeight = 110;
+  static const double homePulseColumnWidth = 96;
+  static const double homePulseStackScale = 1.3;
+  static const double homePulseIcon = 16;
+  static const double homeActionShadowBlur = 8;
+  static const double homeActionShadowOffset = 3;
+  static const double homeTextScaleLimit = 2.2;
 }
 
 abstract final class AppDurations {
@@ -123,15 +145,15 @@ abstract final class AppTypography {
   static const String bodyFont = 'Manrope';
   static const String tamilFont = 'NotoSansTamil';
   static const String hindiFont = 'NotoSansDevanagari';
-  static const List<String> fallbackFonts = [tamilFont, hindiFont];
-
-  static double scaleFactorForLocale(Locale? locale) => switch (locale?.languageCode) {
+  static double scaleFactorForLocale(Locale? locale) =>
+      switch (locale?.languageCode) {
         'ta' => 0.88,
         'hi' => 0.94,
         _ => 1.0,
       };
 
-  static double? lineHeightForLocale(Locale? locale) => switch (locale?.languageCode) {
+  static double? lineHeightForLocale(Locale? locale) =>
+      switch (locale?.languageCode) {
         'ta' => 1.35,
         'hi' => 1.4,
         _ => null,
@@ -139,13 +161,18 @@ abstract final class AppTypography {
 
   static TextTheme textTheme(Color color, {Locale? locale}) {
     final bool isTamil = locale?.languageCode == 'ta';
+    final String? scriptFont = switch (locale?.languageCode) {
+      'ta' => tamilFont,
+      'hi' => hindiFont,
+      _ => null,
+    };
     final double scale = scaleFactorForLocale(locale);
     final double? customHeight = lineHeightForLocale(locale);
 
     TextStyle s(String family, double size, double height, FontWeight weight) {
       return TextStyle(
-        fontFamily: family,
-        fontFamilyFallback: fallbackFonts,
+        fontFamily: scriptFont ?? family,
+        fontFamilyFallback: scriptFont == null ? null : [scriptFont],
         fontSize: (size * scale).roundToDouble(),
         height: customHeight ?? height,
         fontWeight: weight,
@@ -172,6 +199,7 @@ abstract final class AppTypography {
   static const TextStyle displayEmoji = TextStyle(fontSize: 54);
   static const TextStyle artEmoji = TextStyle(fontSize: 48);
   static const TextStyle heroEmoji = TextStyle(fontSize: 42);
+  static const TextStyle placeholderEmoji = TextStyle(fontSize: 40);
   static const TextStyle avatarEmoji = TextStyle(fontSize: 32);
   static const TextStyle pickerEmoji = TextStyle(fontSize: 26);
   static const TextStyle largeEmoji = TextStyle(fontSize: 24);
@@ -179,20 +207,65 @@ abstract final class AppTypography {
   static const TextStyle mediumEmoji = TextStyle(fontSize: 20);
   static const TextStyle smallEmoji = TextStyle(fontSize: 14);
 
-  static const TextStyle scoreGiant = TextStyle(fontFamily: headingFont, fontSize: 56, fontWeight: FontWeight.w800);
-  static const TextStyle badgeTiny = TextStyle(fontFamily: bodyFont, fontSize: 10, fontWeight: FontWeight.bold);
-  static const TextStyle chipLabel = TextStyle(fontFamily: bodyFont, fontSize: 12);
-  static const TextStyle cardMicro = TextStyle(fontFamily: bodyFont, fontSize: 10);
-  static const TextStyle cardFine = TextStyle(fontFamily: bodyFont, fontSize: 11);
+  static const TextStyle scoreGiant = TextStyle(
+      fontFamily: headingFont, fontSize: 56, fontWeight: FontWeight.w800);
+  static const TextStyle badgeTiny = TextStyle(
+      fontFamily: bodyFont, fontSize: 10, fontWeight: FontWeight.bold);
+  static const TextStyle chipLabel =
+      TextStyle(fontFamily: bodyFont, fontSize: 12);
+  static const TextStyle cardMicro =
+      TextStyle(fontFamily: bodyFont, fontSize: 10);
+  static const TextStyle cardFine =
+      TextStyle(fontFamily: bodyFont, fontSize: 11);
+  static const TextStyle homeHeroTitle = TextStyle(
+    fontFamily: headingFont,
+    fontSize: 22,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle homePulseNumber = TextStyle(
+    fontFamily: headingFont,
+    fontSize: 24,
+    fontWeight: FontWeight.bold,
+  );
 
-  static const TextStyle shareTitle = TextStyle(color: AppColors.white, fontFamily: headingFont, fontSize: 18, fontWeight: FontWeight.bold);
-  static const TextStyle shareBadge = TextStyle(color: AppColors.lime, fontFamily: bodyFont, fontSize: 12, fontWeight: FontWeight.bold);
-  static const TextStyle shareCount = TextStyle(color: AppColors.orange, fontFamily: headingFont, fontSize: 56, fontWeight: FontWeight.bold, height: 1.0);
-  static const TextStyle shareSubtitle = TextStyle(color: AppColors.white, fontFamily: bodyFont, fontSize: 16, fontWeight: FontWeight.w600);
-  static const TextStyle shareStatNum = TextStyle(color: AppColors.lime, fontFamily: headingFont, fontSize: 22, fontWeight: FontWeight.bold);
-  static const TextStyle shareStatOrange = TextStyle(color: AppColors.orange, fontFamily: headingFont, fontSize: 22, fontWeight: FontWeight.bold);
-  static const TextStyle shareStatLabel = TextStyle(color: AppColors.mist, fontFamily: bodyFont, fontSize: 12);
-  static const TextStyle shareTagline = TextStyle(color: AppColors.mist, fontFamily: bodyFont, fontSize: 11, fontStyle: FontStyle.italic);
+  static const TextStyle shareTitle = TextStyle(
+      color: AppColors.white,
+      fontFamily: headingFont,
+      fontSize: 18,
+      fontWeight: FontWeight.bold);
+  static const TextStyle shareBadge = TextStyle(
+      color: AppColors.lime,
+      fontFamily: bodyFont,
+      fontSize: 12,
+      fontWeight: FontWeight.bold);
+  static const TextStyle shareCount = TextStyle(
+      color: AppColors.orange,
+      fontFamily: headingFont,
+      fontSize: 56,
+      fontWeight: FontWeight.bold,
+      height: 1.0);
+  static const TextStyle shareSubtitle = TextStyle(
+      color: AppColors.white,
+      fontFamily: bodyFont,
+      fontSize: 16,
+      fontWeight: FontWeight.w600);
+  static const TextStyle shareStatNum = TextStyle(
+      color: AppColors.lime,
+      fontFamily: headingFont,
+      fontSize: 22,
+      fontWeight: FontWeight.bold);
+  static const TextStyle shareStatOrange = TextStyle(
+      color: AppColors.orange,
+      fontFamily: headingFont,
+      fontSize: 22,
+      fontWeight: FontWeight.bold);
+  static const TextStyle shareStatLabel =
+      TextStyle(color: AppColors.mist, fontFamily: bodyFont, fontSize: 12);
+  static const TextStyle shareTagline = TextStyle(
+      color: AppColors.mist,
+      fontFamily: bodyFont,
+      fontSize: 11,
+      fontStyle: FontStyle.italic);
 }
 
 // -------------------------------------------------------- ThemeExtension
@@ -441,12 +514,16 @@ abstract final class AppTheme {
     surfaceContainerHighest: Color(0xFF26352E),
   );
 
-  static ThemeData light({Locale? locale}) => _build(_lightScheme, AppTokens.light, locale: locale);
+  static ThemeData light({Locale? locale}) =>
+      _build(_lightScheme, AppTokens.light, locale: locale);
 
-  static ThemeData dark({Locale? locale}) => _build(_darkScheme, AppTokens.dark, locale: locale);
+  static ThemeData dark({Locale? locale}) =>
+      _build(_darkScheme, AppTokens.dark, locale: locale);
 
-  static ThemeData _build(ColorScheme scheme, AppTokens tokens, {Locale? locale}) {
-    final TextTheme text = AppTypography.textTheme(scheme.onSurface, locale: locale);
+  static ThemeData _build(ColorScheme scheme, AppTokens tokens,
+      {Locale? locale}) {
+    final TextTheme text =
+        AppTypography.textTheme(scheme.onSurface, locale: locale);
     const Size minButton = Size(AppSizes.minTap, AppSizes.minTap);
     const EdgeInsets buttonPadding = EdgeInsets.symmetric(
       horizontal: AppSpacing.xl,
@@ -462,12 +539,16 @@ abstract final class AppTheme {
       extensions: <ThemeExtension<dynamic>>[tokens],
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
-        foregroundColor: scheme.brightness == Brightness.dark ? scheme.onSurface : scheme.secondary,
+        foregroundColor: scheme.brightness == Brightness.dark
+            ? scheme.onSurface
+            : scheme.secondary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: text.titleLarge?.copyWith(
-          color: scheme.brightness == Brightness.dark ? scheme.onSurface : scheme.secondary,
+          color: scheme.brightness == Brightness.dark
+              ? scheme.onSurface
+              : scheme.secondary,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -552,7 +633,8 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
       ),
-      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      snackBarTheme:
+          const SnackBarThemeData(behavior: SnackBarBehavior.floating),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surfaceContainer,
         indicatorColor: scheme.primaryContainer,

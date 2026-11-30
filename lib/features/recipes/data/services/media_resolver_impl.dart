@@ -37,6 +37,7 @@ class MediaResolverImpl implements MediaResolver {
     required String recipeTitle,
     String? imageQuery,
     String? cuisine,
+    String? mainIngredient,
     bool allowAiIllustration = false,
   }) async {
     final cleanedTitle = _cleanTitle(recipeTitle);
@@ -46,6 +47,8 @@ class MediaResolverImpl implements MediaResolver {
     final candidates = <String>[
       if (imageQuery != null && imageQuery.trim().isNotEmpty) imageQuery.trim(),
       if (cleanedTitle.isNotEmpty) cleanedTitle,
+      if (recipeTitle.trim().isNotEmpty) recipeTitle.trim(),
+      if (mainIngredient != null && mainIngredient.trim().isNotEmpty) '${mainIngredient.trim()} dish',
       if (firstTwoWords.isNotEmpty) firstTwoWords,
     ].fold<List<String>>([], (acc, q) {
       if (!acc.any((e) => e.toLowerCase() == q.toLowerCase())) acc.add(q);

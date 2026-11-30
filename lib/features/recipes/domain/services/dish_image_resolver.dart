@@ -48,6 +48,7 @@ class DishImageResolver {
     String? imageQuery,
     required String title,
     String? cuisine,
+    String? mainIngredient,
   }) async {
     final candidates = <String>[];
     if (imageQuery != null && imageQuery.trim().isNotEmpty) {
@@ -61,6 +62,17 @@ class DishImageResolver {
         .trim();
     if (cleanTitle.isNotEmpty && !candidates.contains(cleanTitle)) {
       candidates.add(cleanTitle);
+    }
+
+    if (!candidates.contains(title.trim())) {
+      candidates.add(title.trim());
+    }
+
+    if (mainIngredient != null && mainIngredient.trim().isNotEmpty) {
+      final mainDish = '${mainIngredient.trim()} dish';
+      if (!candidates.contains(mainDish)) {
+        candidates.add(mainDish);
+      }
     }
 
     // First two words of title

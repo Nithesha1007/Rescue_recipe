@@ -45,6 +45,8 @@ class RecipeImage extends StatelessWidget {
           DishArt(
             recipe: recipe,
             borderRadius: radius,
+            height: height ?? 140,
+            width: width,
           ),
           if (photo != null && photo.isNotEmpty)
             ClipRRect(

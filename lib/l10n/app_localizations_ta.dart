@@ -16,7 +16,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get expiryDisclaimer =>
-      'காலாவதி தேதிகள் தோராயமானவை. உணவு கெட்டுப்போனது போல் தெரிந்தால் சாப்பிட வேண்டாம்.';
+      'காலாவதி லேபிள்கள் தோராயமானவை; பயன்படுத்தும் முன் சரிபார்க்கவும்.';
 
   @override
   String get navHome => 'முகப்பு';
@@ -204,7 +204,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get homeHeroQuestion => 'இன்று எந்த உணவைக் காப்பாற்றலாம்?';
 
   @override
-  String get homeSpeakIngredients => 'பொருட்களைச் சொல்லுங்கள்';
+  String get homeSpeakIngredients => 'தட்டி பொருட்களைச் சொல்லுங்கள்';
 
   @override
   String get homePulseTotal => 'உங்கள் Kitchen-இல்';
@@ -222,7 +222,40 @@ class AppLocalizationsTa extends AppLocalizations {
   String get homeActionScan => 'ஸ்கேன்';
 
   @override
+  String get homeActionShoppingList => 'வாங்கும் பட்டியல்';
+
+  @override
   String get homeActionGenerate => 'உருவாக்கு';
+
+  @override
+  String homeAttentionHeadline(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count பொருட்களைக் கவனிக்க வேண்டும்',
+      one: '1 பொருளைக் கவனிக்க வேண்டும்',
+      zero: 'கவனிக்க வேண்டிய பொருட்கள் இல்லை',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeStatusExpired => 'காலாவதி';
+
+  @override
+  String get homeStatusToday => 'இன்று';
+
+  @override
+  String get homeStatusWeek => 'இந்த வாரம்';
+
+  @override
+  String get homeStatusLater => 'பிறகு';
+
+  @override
+  String get homeStatusNoDate => 'தேதி இல்லை';
+
+  @override
+  String get homeQuantityNotSet => 'அளவு அமைக்கவில்லை';
 
   @override
   String get homeExpiringSoon => 'விரைவில் முடியும் பொருட்கள்';
@@ -234,10 +267,37 @@ class AppLocalizationsTa extends AppLocalizations {
   String get homeTodaysMission => 'இன்றைய சிறப்பு Recipe';
 
   @override
+  String get homeViewRecipe => 'Recipe பார்க்க';
+
+  @override
+  String homeMissionDetails(String ingredients, int minutes) {
+    return '$ingredients பயன்படுத்து • $minutes நிமிடம்';
+  }
+
+  @override
   String get homeTipTitle => 'சமையல் குறிப்பு';
 
   @override
   String get homeNextTip => 'அடுத்த குறிப்பு';
+
+  @override
+  String get homeTipDo => 'செய்யவும்';
+
+  @override
+  String get homeTipDont => 'செய்ய வேண்டாம்';
+
+  @override
+  String get homeTipSpeak => 'குறிப்பைச் சொல்லவும்';
+
+  @override
+  String get homeTipStop => 'சொல்வதை நிறுத்து';
+
+  @override
+  String get homeSpeechUnavailable => 'குரல் வசதி இப்போது கிடைக்கவில்லை.';
+
+  @override
+  String get homeSpeechError =>
+      'குறிப்பைச் சொல்ல முடியவில்லை. மீண்டும் முயற்சிக்கவும்.';
 
   @override
   String kitchenItemCount(int count) {
@@ -406,7 +466,7 @@ class AppLocalizationsTa extends AppLocalizations {
       locale: localeName,
       other: '$count பொருட்கள் கவனம் தேவை',
       one: '1 பொருள் கவனம் தேவை',
-      zero: 'எல்லாம் சரியாக உள்ளது',
+      zero: 'இன்று எதுவும் காலாவதியாகவில்லை',
     );
     return '$_temp0';
   }
