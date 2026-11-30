@@ -39,85 +39,98 @@ class MediaResolverImpl implements MediaResolver {
     String? cuisine,
     bool allowAiIllustration = false,
   }) async {
-    final cleanQuery = (imageQuery != null && imageQuery.trim().isNotEmpty)
-        ? imageQuery.trim()
-        : _cleanTitle(recipeTitle);
+    final cleanedTitle = _cleanTitle(recipeTitle);
+    final words = cleanedTitle.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final firstTwoWords = words.length >= 2 ? '${words[0]} ${words[1]}' : cleanedTitle;
 
-    final cacheKey = 'recipe_${cleanQuery.toLowerCase()}';
-    DebugLogger.general('[MediaResolver] Resolving: title="$recipeTitle", query="$cleanQuery", imageQuery="$imageQuery"');
+    final candidates = <String>[
+      if (imageQuery != null && imageQuery.trim().isNotEmpty) imageQuery.trim(),
+      if (cleanedTitle.isNotEmpty) cleanedTitle,
+      if (firstTwoWords.isNotEmpty) firstTwoWords,
+    ].fold<List<String>>([], (acc, q) {
+      if (!acc.any((e) => e.toLowerCase() == q.toLowerCase())) acc.add(q);
+      return acc;
+    });
+
+    final primaryQuery = candidates.isNotEmpty ? candidates.first : recipeTitle;
+    final cacheKey = 'recipe_${primaryQuery.toLowerCase()}';
+    DebugLogger.general(
+      '[MediaResolverTrace] title="$recipeTitle" candidates=$candidates hasPexelsKey=${_config.hasPexelsKey}',
+    );
 
     // 1. Check Cache
     final cached = _getFromCache(cacheKey);
     if (cached != null) {
       if (cached.url.isEmpty) {
-        DebugLogger.general('[MediaResolver] Cache hit (negative) for "$cleanQuery"');
+        DebugLogger.general('[MediaResolverTrace] stage=cache status=hit_negative query="$primaryQuery"');
         return null;
       }
-      DebugLogger.general('[MediaResolver] Cache hit: ${cached.url} (source: ${cached.sourceType})');
+      DebugLogger.general('[MediaResolverTrace] stage=cache status=hit url="${cached.url}"');
       return cached;
     }
 
-    // 2. Pexels API
-    if (_config.hasPexelsKey) {
+    bool anyNetworkError = false;
+
+    for (final q in candidates) {
+      // 2. Pexels API
+      if (_config.hasPexelsKey) {
+        try {
+          final pexelsResult = await _searchPexels('$q dish');
+          if (pexelsResult != null) {
+            _saveToCache(cacheKey, pexelsResult);
+            return pexelsResult;
+          }
+        } catch (e) {
+          anyNetworkError = true;
+          DebugLogger.general('[MediaResolverTrace] stage=pexels query="$q" status=error reason="$e"');
+        }
+      } else {
+        DebugLogger.general('[MediaResolverTrace] stage=pexels status=skipped reason="no PEXELS_API_KEY"');
+      }
+
+      // 3. TheMealDB API
       try {
-        DebugLogger.general('[MediaResolver] Querying Pexels for "$cleanQuery dish"...');
-        final pexelsResult = await _searchPexels('$cleanQuery dish');
-        if (pexelsResult != null) {
-          DebugLogger.general('[MediaResolver] Pexels success: ${pexelsResult.url}');
-          _saveToCache(cacheKey, pexelsResult);
-          return pexelsResult;
+        final mealDbResult = await _searchTheMealDb(q);
+        if (mealDbResult != null) {
+          _saveToCache(cacheKey, mealDbResult);
+          return mealDbResult;
         }
       } catch (e) {
-        DebugLogger.general('[MediaResolver] Pexels error: $e');
+        anyNetworkError = true;
+        DebugLogger.general('[MediaResolverTrace] stage=theMealDb query="$q" status=error reason="$e"');
       }
-    } else {
-      DebugLogger.general('[MediaResolver] Skipping Pexels (no PEXELS_API_KEY configured)');
-    }
 
-    // 3. TheMealDB API
-    try {
-      DebugLogger.general('[MediaResolver] Querying TheMealDB for "$cleanQuery"...');
-      final mealDbResult = await _searchTheMealDb(cleanQuery);
-      if (mealDbResult != null) {
-        DebugLogger.general('[MediaResolver] TheMealDB success: ${mealDbResult.url}');
-        _saveToCache(cacheKey, mealDbResult);
-        return mealDbResult;
+      // 4. Wikipedia REST Summary API with Food Keyword Gate
+      try {
+        final wikiResult = await _searchWikipedia(q);
+        if (wikiResult != null) {
+          _saveToCache(cacheKey, wikiResult);
+          return wikiResult;
+        }
+      } catch (e) {
+        anyNetworkError = true;
+        DebugLogger.general('[MediaResolverTrace] stage=wikipedia query="$q" status=error reason="$e"');
       }
-    } catch (e) {
-      DebugLogger.general('[MediaResolver] TheMealDB error: $e');
-    }
-
-    // 4. Wikipedia REST Summary API with Food Keyword Gate
-    try {
-      DebugLogger.general('[MediaResolver] Querying Wikipedia REST for "$cleanQuery"...');
-      final wikiResult = await _searchWikipedia(cleanQuery);
-      if (wikiResult != null) {
-        DebugLogger.general('[MediaResolver] Wikipedia success: ${wikiResult.url}');
-        _saveToCache(cacheKey, wikiResult);
-        return wikiResult;
-      }
-    } catch (e) {
-      DebugLogger.general('[MediaResolver] Wikipedia error: $e');
     }
 
     // 5. AI Illustration (Optional, off by default)
     if (allowAiIllustration && _config.hasGeminiKey) {
       try {
-        DebugLogger.general('[MediaResolver] Querying AI illustration for "$cleanQuery"...');
-        final aiResult = await _generateAiIllustration(cleanQuery);
+        final aiResult = await _generateAiIllustration(primaryQuery);
         if (aiResult != null) {
-          DebugLogger.general('[MediaResolver] AI illustration success: ${aiResult.url}');
           _saveToCache(cacheKey, aiResult);
           return aiResult;
         }
       } catch (e) {
-        DebugLogger.general('[MediaResolver] AI Illustration error: $e');
+        anyNetworkError = true;
+        DebugLogger.general('[MediaResolverTrace] stage=aiIllustration query="$primaryQuery" status=error reason="$e"');
       }
     }
 
-    DebugLogger.general('[MediaResolver] No real photo found across all sources for "$cleanQuery". Falling back to DishArt.');
-    // Cache negative hit for 30 days
-    _saveNegativeCache(cacheKey);
+    DebugLogger.general('[MediaResolverTrace] stage=fallback status=dishArt query="$primaryQuery"');
+    if (!anyNetworkError) {
+      _saveNegativeCache(cacheKey);
+    }
     return null;
   }
 
@@ -183,6 +196,7 @@ class MediaResolverImpl implements MediaResolver {
       headers: {'Authorization': _config.pexelsApiKey},
     ).timeout(const Duration(seconds: 5));
 
+    DebugLogger.general('[MediaResolverTrace] stage=pexels query="$query" http=${response.statusCode}');
     if (response.statusCode == 200) {
       final json = jsonDecode(response.body) as Map<String, dynamic>;
       final photos = json['photos'] as List<dynamic>?;
@@ -196,6 +210,7 @@ class MediaResolverImpl implements MediaResolver {
 
           // Filter out photos whose alt text contradicts food
           if (mediumUrl != null && !_contradictsDish(alt)) {
+            DebugLogger.general('[MediaResolverTrace] stage=pexels status=accepted url="$mediumUrl"');
             return MediaResolutionResult(
               url: mediumUrl,
               sourceType: MediaSourceType.pexels,
@@ -205,6 +220,9 @@ class MediaResolverImpl implements MediaResolver {
             );
           }
         }
+        DebugLogger.general('[MediaResolverTrace] stage=pexels status=rejected reason="alt text failed food gate"');
+      } else {
+        DebugLogger.general('[MediaResolverTrace] stage=pexels status=rejected reason="empty photos"');
       }
     }
     return null;
@@ -215,6 +233,7 @@ class MediaResolverImpl implements MediaResolver {
       'https://www.themealdb.com/api/json/v1/1/search.php?s=${Uri.encodeComponent(query)}',
     );
     final response = await _client.get(url).timeout(const Duration(seconds: 5));
+    DebugLogger.general('[MediaResolverTrace] stage=theMealDb query="$query" http=${response.statusCode}');
     if (response.statusCode == 200) {
       final json = jsonDecode(response.body) as Map<String, dynamic>;
       final meals = json['meals'] as List<dynamic>?;
@@ -227,12 +246,16 @@ class MediaResolverImpl implements MediaResolver {
         final queryTokens = query.toLowerCase().split(RegExp(r'\s+')).where((t) => t.length > 2);
         final matches = queryTokens.any((t) => strMeal.contains(t));
         if (thumb != null && thumb.isNotEmpty && matches) {
+          DebugLogger.general('[MediaResolverTrace] stage=theMealDb status=accepted meal="$strMeal"');
           return MediaResolutionResult(
             url: thumb,
             sourceType: MediaSourceType.theMealDb,
             altText: meal['strMeal'] as String?,
           );
         }
+        DebugLogger.general('[MediaResolverTrace] stage=theMealDb status=rejected reason="mismatch: $strMeal"');
+      } else {
+        DebugLogger.general('[MediaResolverTrace] stage=theMealDb status=rejected reason="no meals"');
       }
     }
     return null;
@@ -247,6 +270,7 @@ class MediaResolverImpl implements MediaResolver {
       headers: {'User-Agent': 'RescueRecipe/1.0 (contact@rescuerecipe.app)'},
     ).timeout(const Duration(seconds: 5));
 
+    DebugLogger.general('[MediaResolverTrace] stage=wikipedia query="$query" http=${response.statusCode}');
     if (response.statusCode == 200) {
       final json = jsonDecode(response.body) as Map<String, dynamic>;
       final description = (json['description'] as String?)?.toLowerCase() ?? '';
@@ -258,12 +282,16 @@ class MediaResolverImpl implements MediaResolver {
       final hasFoodKeyword = _foodKeywords.any((kw) => combined.contains(kw));
 
       if (source != null && source.isNotEmpty && hasFoodKeyword) {
+        DebugLogger.general('[MediaResolverTrace] stage=wikipedia status=accepted url="$source"');
         return MediaResolutionResult(
           url: source,
           sourceType: MediaSourceType.wikipedia,
           altText: json['title'] as String?,
         );
       }
+      DebugLogger.general(
+        '[MediaResolverTrace] stage=wikipedia status=rejected reason="hasFoodKeyword=$hasFoodKeyword hasSource=${source != null}"',
+      );
     }
     return null;
   }
@@ -306,7 +334,7 @@ class MediaResolverImpl implements MediaResolver {
     final payload = jsonEncode({
       'instances': [
         {
-          'prompt': 'A delicious, appetizing, warm studio food photography of $dishName on a ceramic plate, soft lighting, restaurant quality, safe and fresh presentation'
+          'prompt': 'A warm studio food photograph of $dishName on a ceramic plate, soft natural lighting'
         }
       ],
       'parameters': {

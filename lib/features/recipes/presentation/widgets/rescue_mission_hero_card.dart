@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -38,7 +39,7 @@ class RescueMissionHeroCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 220),
+            constraints: const BoxConstraints(maxHeight: 180),
             child: Stack(
               fit: StackFit.passthrough,
               children: [
@@ -60,13 +61,13 @@ class RescueMissionHeroCard extends StatelessWidget {
                       color: AppColors.orange,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.bolt_rounded, size: 14, color: AppColors.white),
-                        SizedBox(width: 4),
+                        const Icon(Icons.bolt_rounded, size: 14, color: AppColors.white),
+                        const SizedBox(width: 4),
                         Text(
-                          "Today's Rescue Mission",
+                          context.l10n.recipesMissionBadge,
                           style: AppTypography.badgeTiny,
                         ),
                       ],
@@ -151,22 +152,25 @@ class RescueMissionHeroCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
-                // Action buttons
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
+                // Action buttons: ONE row with two equal buttons side by side
+                Row(
                   children: [
-                    AppButton(
-                      label: 'View Recipe',
-                      variant: AppButtonVariant.outlined,
-                      icon: Icons.menu_book_rounded,
-                      onPressed: onViewRecipe,
+                    Expanded(
+                      child: AppButton(
+                        label: context.l10n.recipesViewRecipe,
+                        variant: AppButtonVariant.outlined,
+                        icon: Icons.menu_book_rounded,
+                        onPressed: onViewRecipe,
+                      ),
                     ),
-                    AppButton(
-                      label: 'Start Cooking',
-                      variant: AppButtonVariant.filled,
-                      icon: Icons.play_arrow_rounded,
-                      onPressed: onStartCooking,
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: AppButton(
+                        label: context.l10n.recipesStartCooking,
+                        variant: AppButtonVariant.filled,
+                        icon: Icons.play_arrow_rounded,
+                        onPressed: onStartCooking,
+                      ),
                     ),
                   ],
                 ),

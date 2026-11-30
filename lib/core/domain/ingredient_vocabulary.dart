@@ -478,4 +478,90 @@ abstract final class IngredientVocabulary {
     final lower = word.toLowerCase().trim();
     return aliasToCanonical[lower] ?? lower;
   }
+
+  static const Map<String, String> _tamilNames = {
+    'tomato': 'தக்காளி',
+    'onion': 'வெங்காயம்',
+    'shallot': 'சின்ன வெங்காயம்',
+    'potato': 'உருளைக்கிழங்கு',
+    'garlic': 'பூண்டு',
+    'ginger': 'இஞ்சி',
+    'spinach': 'கீரை',
+    'coriander': 'கொத்தமல்லி',
+    'mint': 'புதினா',
+    'curry leaf': 'கறிவேப்பிலை',
+    'green chili': 'பச்சை மிளகாய்',
+    'red chili': 'சிவப்பு மிளகாய்',
+    'chili': 'மிளகாய்',
+    'carrot': 'கேரட்',
+    'eggplant': 'கத்தரிக்காய்',
+    'bell pepper': 'குடைமிளகாய்',
+    'milk': 'பால்',
+    'egg': 'முட்டை',
+    'rice': 'அரிசி',
+    'toor dal': 'துவரம் பருப்பு',
+    'moong dal': 'பாசிப் பருப்பு',
+    'curd': 'தயிர்',
+    'butter': 'வெண்ணெய்',
+    'ghee': 'நெய்',
+    'salt': 'உப்பு',
+    'sugar': 'சர்க்கரை',
+    'oil': 'எண்ணெய்',
+    'lemon': 'எலுமிச்சை',
+    'banana': 'வாழைப்பழம்',
+    'apple': 'ஆப்பிள்',
+    'chicken': 'சிக்கன்',
+    'fish': 'மீன்',
+    'paneer': 'பனீர்',
+  };
+
+  static const Map<String, String> _hindiNames = {
+    'tomato': 'टमाटर',
+    'onion': 'प्याज',
+    'shallot': 'छोटा प्याज',
+    'potato': 'आलू',
+    'garlic': 'लहसुन',
+    'ginger': 'अदरक',
+    'spinach': 'पालक',
+    'coriander': 'धनिया',
+    'mint': 'पुदीना',
+    'curry leaf': 'कड़ी पत्ता',
+    'green chili': 'हरी मिर्च',
+    'red chili': 'लाल मिर्च',
+    'chili': 'मिर्च',
+    'carrot': 'गाजर',
+    'eggplant': 'बैंगन',
+    'bell pepper': 'शिमला मिर्च',
+    'milk': 'दूध',
+    'egg': 'अंडा',
+    'rice': 'चावल',
+    'toor dal': 'तूर दाल',
+    'moong dal': 'मूंग दाल',
+    'curd': 'दही',
+    'butter': 'मक्खन',
+    'ghee': 'घी',
+    'salt': 'नमक',
+    'sugar': 'चीनी',
+    'oil': 'तेल',
+    'lemon': 'नींबू',
+    'banana': 'केला',
+    'apple': 'सेब',
+    'chicken': 'चिकन',
+    'fish': 'मछली',
+    'paneer': 'पनीर',
+  };
+
+  /// Returns a localized display name when available, falling back to
+  /// capitalized canonical name.
+  static String localizedDisplayName(String word, String languageCode) {
+    final canonical = resolve(word);
+    if (languageCode == 'ta' && _tamilNames.containsKey(canonical)) {
+      return _tamilNames[canonical]!;
+    }
+    if (languageCode == 'hi' && _hindiNames.containsKey(canonical)) {
+      return _hindiNames[canonical]!;
+    }
+    if (canonical.isEmpty) return '';
+    return canonical[0].toUpperCase() + canonical.substring(1);
+  }
 }

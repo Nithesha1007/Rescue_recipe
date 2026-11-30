@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/domain/ingredient_emoji.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../ingredients/domain/entities/ingredient.dart';
 
@@ -33,7 +34,7 @@ class UrgencyStrip extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  'Use first',
+                  context.l10n.recipesUseFirst,
                   style: context.text.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.orange,
@@ -45,7 +46,7 @@ class UrgencyStrip extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
-                  'Tap to prioritize',
+                  context.l10n.recipesTapToPrioritize,
                   style: context.text.bodySmall?.copyWith(
                     color: context.colors.onSurfaceVariant,
                   ),
@@ -70,21 +71,13 @@ class UrgencyStrip extends StatelessWidget {
                   activeFocusIngredient!.toLowerCase() == item.name.toLowerCase();
 
               final days = item.daysLeft(today: today);
-              final timeText = days == null
-                  ? 'No date'
-                  : days < 0
-                      ? 'Expired'
-                      : days == 0
-                          ? 'Today'
-                          : days == 1
-                              ? 'Tomorrow'
-                              : '${days}d left';
+              final timeText = L10nFormatters.shortTimeLeft(context.l10n, days);
 
               final emoji = IngredientEmoji.forIngredient(item.name);
 
               return _CompactUseFirstChip(
                 emoji: emoji,
-                name: item.displayName,
+                name: L10nFormatters.ingredientName(context, item.name),
                 timeText: timeText,
                 isCritical: days != null && days <= 1,
                 isFocused: isFocused,

@@ -3,6 +3,37 @@ import 'package:flutter/material.dart';
 import '../../../recipes/domain/entities/diet_tag.dart';
 import 'cuisine_tag.dart';
 
+enum AppLanguage {
+  en('en', 'English', 'Welcome'),
+  ta('ta', 'தமிழ்', 'வணக்கம்'),
+  hi('hi', 'हिन्दी', 'नमस्ते');
+
+  const AppLanguage(this.code, this.nativeName, this.sampleGreeting);
+  final String code;
+  final String nativeName;
+  final String sampleGreeting;
+
+  Locale get locale => Locale(code);
+
+  GuideLanguage get defaultGuideLanguage => switch (this) {
+        AppLanguage.en => GuideLanguage.english,
+        AppLanguage.ta => GuideLanguage.tamil,
+        AppLanguage.hi => GuideLanguage.hindi,
+      };
+
+  VoiceInputLanguage get defaultVoiceLanguage => switch (this) {
+        AppLanguage.en => VoiceInputLanguage.english,
+        AppLanguage.ta => VoiceInputLanguage.tamil,
+        AppLanguage.hi => VoiceInputLanguage.hindi,
+      };
+
+  static AppLanguage fromCode(String? code) => switch (code) {
+        'ta' => AppLanguage.ta,
+        'hi' => AppLanguage.hi,
+        _ => AppLanguage.en,
+      };
+}
+
 enum VoiceInputLanguage {
   auto('Auto (AI)', 'auto'),
   english('English', 'en_IN'),
@@ -57,6 +88,8 @@ class UserPreferences extends Equatable {
   final bool notifyDayBefore;
   final bool notifyOnExpiryDay;
   final bool hasCompletedOnboarding;
+  final int onboardingPage;
+  final AppLanguage appLanguage;
   final VoiceInputLanguage voiceInputLanguage;
   final GuideLanguage guideLanguage;
 
@@ -86,6 +119,8 @@ class UserPreferences extends Equatable {
     this.notifyDayBefore = true,
     this.notifyOnExpiryDay = true,
     this.hasCompletedOnboarding = false,
+    this.onboardingPage = 0,
+    this.appLanguage = AppLanguage.en,
     this.voiceInputLanguage = VoiceInputLanguage.auto,
     this.guideLanguage = GuideLanguage.english,
     this.displayName = '',
@@ -121,6 +156,8 @@ class UserPreferences extends Equatable {
     bool? notifyDayBefore,
     bool? notifyOnExpiryDay,
     bool? hasCompletedOnboarding,
+    int? onboardingPage,
+    AppLanguage? appLanguage,
     VoiceInputLanguage? voiceInputLanguage,
     GuideLanguage? guideLanguage,
     String? displayName,
@@ -151,6 +188,8 @@ class UserPreferences extends Equatable {
       notifyDayBefore: notifyDayBefore ?? this.notifyDayBefore,
       notifyOnExpiryDay: notifyOnExpiryDay ?? this.notifyOnExpiryDay,
       hasCompletedOnboarding: hasCompletedOnboarding ?? this.hasCompletedOnboarding,
+      onboardingPage: onboardingPage ?? this.onboardingPage,
+      appLanguage: appLanguage ?? this.appLanguage,
       voiceInputLanguage: voiceInputLanguage ?? this.voiceInputLanguage,
       guideLanguage: guideLanguage ?? this.guideLanguage,
       displayName: displayName ?? this.displayName,
@@ -184,6 +223,8 @@ class UserPreferences extends Equatable {
         notifyDayBefore,
         notifyOnExpiryDay,
         hasCompletedOnboarding,
+        onboardingPage,
+        appLanguage,
         voiceInputLanguage,
         guideLanguage,
         displayName,

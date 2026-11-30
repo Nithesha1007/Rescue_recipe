@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/domain/expiry_priority.dart';
 import '../../../../core/domain/ingredient_vocabulary.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
@@ -568,13 +569,7 @@ class _KitchenPageState extends State<KitchenPage> {
     );
   }
 
-  String _formatTimeText(int? days) {
-    if (days == null) return 'No date';
-    if (days < 0) return 'Expired ${(-days)}d ago';
-    if (days == 0) return 'Today';
-    if (days == 1) return 'Tomorrow';
-    return 'In $days days';
-  }
+  String _formatTimeText(int? days) => L10nFormatters.timeText(context.l10n, days);
 
   Color _urgencyColor(int? days) {
     if (days == null) return AppColors.unknown;
@@ -599,7 +594,7 @@ class _KitchenPageState extends State<KitchenPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'My Kitchen',
+              context.l10n.navKitchenFull,
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -608,7 +603,7 @@ class _KitchenPageState extends State<KitchenPage> {
               builder: (context, state) {
                 final count = state is InventoryLoaded ? state.items.length : 0;
                 return Text(
-                  '$count item${count == 1 ? "" : "s"}',
+                  context.l10n.kitchenItemCount(count),
                   style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -654,9 +649,9 @@ class _KitchenPageState extends State<KitchenPage> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: Row(
               children: [
-                Expanded(child: _buildUnderlineTab('Kitchen', KitchenViewMode.inventory)),
+                Expanded(child: _buildUnderlineTab(context.l10n.kitchenTabInventory, KitchenViewMode.inventory)),
                 const SizedBox(width: AppSpacing.md),
-                Expanded(child: _buildUnderlineTab('Expiry', KitchenViewMode.expiry)),
+                Expanded(child: _buildUnderlineTab(context.l10n.kitchenTabExpiry, KitchenViewMode.expiry)),
               ],
             ),
           ),
@@ -745,12 +740,13 @@ class _KitchenPageState extends State<KitchenPage> {
   }
 
   Widget _buildEmptyState() {
+    final l10n = context.l10n;
     return Center(
       child: EmptyState(
         icon: Icons.kitchen_outlined,
-        title: 'Your kitchen is empty',
-        message: 'Add ingredients or tap suggestions below to get started.',
-        actionLabel: 'Add first ingredient',
+        title: l10n.kitchenEmptyTitle,
+        message: l10n.kitchenEmptyMsg,
+        actionLabel: l10n.kitchenAddFirst,
         onAction: _openAddSheet,
         extraContent: Padding(
           padding: const EdgeInsets.only(top: AppSpacing.lg),

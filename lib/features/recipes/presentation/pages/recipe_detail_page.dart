@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -291,10 +292,10 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                   labelColor: AppColors.orange,
                   unselectedLabelColor: AppColors.inkSoft,
                   labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-                  tabs: const [
-                    Tab(text: 'Overview'),
-                    Tab(text: 'Ingredients'),
-                    Tab(text: 'Steps'),
+                  tabs: [
+                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.detailTabOverview, maxLines: 1))),
+                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.detailTabIngredients, maxLines: 1))),
+                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.l10n.detailTabSteps, maxLines: 1))),
                   ],
                 ),
                 backgroundColor: theme.scaffoldBackgroundColor,
@@ -319,7 +320,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
         ),
         child: SafeArea(
           child: AppButton(
-            label: 'Start cooking',
+            label: context.l10n.recipesStartCooking,
             icon: Icons.play_arrow_rounded,
             variant: AppButtonVariant.filled,
             expand: true,
@@ -662,13 +663,13 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Adjust Servings',
+                  context.l10n.detailAdjustServings,
                   style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  'Scales all ingredient quantities',
+                  context.l10n.detailScalesQuantities,
                   style: text.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

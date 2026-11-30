@@ -1,0 +1,227 @@
+{
+  "@@locale": "en",
+  "appName": "RescueRecipe",
+  "appTagline": "Speak. Rescue. Cook.",
+  "expiryDisclaimer": "Expiry labels are approximate. If food looks, smells or tastes spoiled, do not eat it.",
+
+  "navHome": "Home",
+  "navKitchen": "Kitchen",
+  "navKitchenFull": "My Kitchen",
+  "navRecipes": "Recipes",
+  "navInsights": "Insights",
+  "navProfile": "Profile",
+
+  "commonSkip": "Skip",
+  "commonBack": "Back",
+  "commonNext": "Next",
+  "commonGetStarted": "Get started",
+  "commonCancel": "Cancel",
+  "commonSave": "Save",
+  "commonClose": "Close",
+  "commonApply": "Apply",
+  "commonReset": "Reset",
+  "commonRetry": "Try again",
+  "commonUndo": "Undo",
+  "commonDelete": "Delete",
+  "commonEdit": "Edit",
+  "commonAllow": "Allow",
+  "commonAllowed": "Allowed",
+  "commonSeeAll": "See All",
+  "commonClearAll": "Clear all",
+  "commonClearFilters": "Clear filters",
+
+  "onboardingLangTitle": "Choose Your Language",
+  "onboardingLangSubtitle": "Pick the app language. You can change this anytime in Profile.",
+  "onboardingGuideLangTitle": "Cooking guide language",
+  "onboardingVoiceLangTitle": "Voice input",
+  "onboardingLangWelcomeEn": "Welcome",
+  "onboardingLangWelcomeTa": "வணக்கம்",
+  "onboardingLangWelcomeHi": "नमस्ते",
+
+  "onboardingProfileTitle": "Your Kitchen Profile",
+  "onboardingProfileSubtitle": "Tailor recipes and portions to your kitchen.",
+  "onboardingNameHint": "Your name (optional)",
+  "onboardingDietTitle": "Dietary preference",
+  "onboardingAllergensTitle": "Allergens",
+  "onboardingAllergenNote": "May miss hidden allergens, always check labels.",
+  "onboardingHouseholdTitle": "Household size",
+  "onboardingHouseholdPeople": "{count, plural, =1{1 person} other{{count} people}}",
+  "@onboardingHouseholdPeople": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+
+  "onboardingHowTitle": "How It Works",
+  "onboardingHowSubtitle": "Turn ingredients on hand into meals in 3 quick steps.",
+  "onboardingStep1Title": "Speak your ingredients",
+  "onboardingStep1Desc": "Say items naturally with dates like \"tomatoes for 3 days\".",
+  "onboardingStep2Title": "Smart rescue ranking",
+  "onboardingStep2Desc": "Recipes using soon-to-expire food rise to the top first.",
+  "onboardingStep3Title": "Cook hands-free",
+  "onboardingStep3Desc": "Follow spoken steps with timers and exact quantities.",
+
+  "onboardingPermTitle": "Ready to Rescue!",
+  "onboardingPermSubtitle": "Allow microphone and alerts for hands-free cooking and timely reminders. You can still continue without them.",
+  "onboardingMicTitle": "Microphone",
+  "onboardingMicReason": "Speak ingredients and control cooking hands-free",
+  "onboardingNotifTitle": "Expiry Alerts",
+  "onboardingNotifReason": "Get reminders before food reaches its date",
+
+  "homeGreeting": "Hello, {name}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "homeHeroQuestion": "What food needs rescuing today?",
+  "homeSpeakIngredients": "Speak your ingredients",
+  "homePulseTotal": "in your kitchen",
+  "homePulseExpiring": "need action today",
+  "homePulseRecipes": "you can cook",
+  "homeActionAdd": "Add",
+  "homeActionScan": "Scan",
+  "homeActionGenerate": "Generate",
+  "homeExpiringSoon": "Expiring soon",
+  "homeUseNow": "Use now",
+  "homeTodaysMission": "Today's rescue mission",
+  "homeTipTitle": "Kitchen tip",
+  "homeNextTip": "Next tip",
+
+  "kitchenItemCount": "{count, plural, =0{0 items} =1{1 item} other{{count} items}}",
+  "@kitchenItemCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "kitchenTabInventory": "Kitchen",
+  "kitchenTabExpiry": "Expiry",
+  "kitchenEmptyTitle": "Your kitchen is empty",
+  "kitchenEmptyMsg": "Add ingredients or tap suggestions below to get started.",
+  "kitchenAddFirst": "Add first ingredient",
+  "kitchenSortTitle": "Sort ingredients",
+  "kitchenSortExpiring": "Expiring first",
+  "kitchenSortRecent": "Recently added",
+  "kitchenSortCategory": "By category",
+  "kitchenSortName": "Name A to Z",
+  "kitchenFilterTitle": "Filter & Sort",
+  "kitchenResetFilters": "Reset filters",
+  "kitchenSetDate": "Set date",
+  "kitchenUseFirstList": "Use-first list",
+
+  "priorityExpired": "Expired",
+  "priorityCritical": "Critical",
+  "priorityHigh": "High",
+  "priorityMedium": "Medium",
+  "priorityLow": "Low",
+  "priorityUnknown": "No date",
+
+  "timeExpiredDaysAgo": "Expired {days}d ago",
+  "@timeExpiredDaysAgo": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "timeToday": "Today",
+  "timeTomorrow": "Tomorrow",
+  "timeInDays": "In {days} days",
+  "@timeInDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "timeDaysLeft": "{days}d left",
+  "@timeDaysLeft": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "timeNoDate": "No date",
+
+  "storageAll": "All",
+  "storageFridge": "Fridge",
+  "storageFreezer": "Freezer",
+  "storagePantry": "Pantry",
+
+  "catAll": "All",
+  "catVegetables": "Vegetables",
+  "catFruits": "Fruits",
+  "catDairy": "Dairy",
+  "catMeat": "Meat",
+  "catGrains": "Grains",
+  "catOthers": "Others",
+
+  "unitPcs": "pcs",
+  "unitG": "g",
+  "unitKg": "kg",
+  "unitMl": "ml",
+  "unitL": "l",
+  "unitCup": "cup",
+  "unitTbsp": "tbsp",
+  "unitTsp": "tsp",
+  "unitPack": "pack",
+
+  "recipesTitle": "Rescue",
+  "recipesItemsNeedAttention": "{count, plural, =0{Everything looks on track} =1{1 item needs attention} other{{count} items need attention}}",
+  "@recipesItemsNeedAttention": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "recipesSegmentForYou": "For you",
+  "recipesSegmentSaved": "Saved",
+  "recipesSearchHint": "Search or ask for a recipe",
+  "recipesUseFirst": "Use first",
+  "recipesTapToPrioritize": "Tap to prioritize",
+  "recipesMissionBadge": "Today's Rescue Mission",
+  "recipesViewRecipe": "View Recipe",
+  "recipesStartCooking": "Start cooking",
+  "recipesTierCookNow": "Cook now",
+  "recipesTierCookNowSub": "All main ingredients available in your kitchen",
+  "recipesTierAlmost": "Almost there",
+  "recipesTierAlmostSub": "Only 1-2 ingredients missing",
+  "recipesTierUsesItems": "Uses your items",
+  "recipesTierUsesItemsSub": "Uses at least 1 ingredient from your kitchen",
+  "recipesTierIdeasLater": "Ideas for later",
+  "recipesTierIdeasLaterSub": "Needs grocery shopping",
+  "recipesNoMatches": "No recipes match",
+  "recipesNoSavedTitle": "No saved recipes yet",
+  "recipesNoSavedMsg": "Tap the bookmark icon on any recipe card to save it for offline cooking.",
+
+  "detailTabOverview": "Overview",
+  "detailTabIngredients": "Ingredients",
+  "detailTabSteps": "Steps",
+  "detailAdjustServings": "Adjust Servings",
+  "detailScalesQuantities": "Scales all ingredient quantities",
+  "detailLanguageLabel": "Language:",
+  "detailAddMissing": "Add missing",
+  "detailCopyList": "Copy list",
+  "detailWatchVideo": "Watch video (Opens YouTube)",
+
+  "cookingStepOf": "Step {current} of {total}",
+  "@cookingStepOf": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "cookingCommand": "Command",
+  "cookingAskChef": "Ask Chef",
+  "cookingPause": "Pause",
+  "cookingResume": "Resume",
+  "cookingFinish": "Finish",
+  "cookingCompletedTitle": "Recipe Completed!",
+  "cookingCompletedSub": "Great job rescuing food today.",
+  "cookingBackToKitchen": "Back to Kitchen",
+  "cookingVoiceMissing": "Voice pack for this language is not installed.",
+  "cookingOpenSettings": "Open Settings",
+
+  "profileTitle": "Profile",
+  "profileAppLanguage": "App Language",
+  "profileVoiceLanguages": "Voice & Languages",
+  "profileFoodPrefs": "Food Preferences",
+  "profileNotifications": "Notifications",
+  "profileAppearance": "Appearance",
+  "profileDataStorage": "Data & Storage",
+  "profileAbout": "About"
+}

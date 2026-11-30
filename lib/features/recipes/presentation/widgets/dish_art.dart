@@ -46,8 +46,8 @@ class DishArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Derive gradient from cuisine / title
-    final (startColor, endColor) = _getGradientColors(recipe.cuisine ?? '');
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     // Single dish emoji
     final emoji = _getMainEmoji(recipe);
@@ -59,7 +59,10 @@ class DishArt extends StatelessWidget {
         width: width ?? double.infinity,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [startColor, endColor],
+            colors: [
+              scheme.surfaceContainerLow,
+              scheme.surfaceContainerHigh,
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -69,7 +72,7 @@ class DishArt extends StatelessWidget {
           children: [
             CustomPaint(
               painter: _DishPatternPainter(
-                patternColor: AppColors.white.withValues(alpha: 0.12),
+                patternColor: scheme.outlineVariant.withValues(alpha: 0.35),
               ),
             ),
             Center(
@@ -80,24 +83,25 @@ class DishArt extends StatelessWidget {
                   children: [
                     Text(
                       emoji,
-                      style: Theme.of(context).textTheme.displayMedium,
+                      style: theme.textTheme.displayMedium,
                     ),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.ink.withValues(alpha: 0.18),
+                        color: scheme.surface.withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
+                        border: Border.all(color: context.tokens.hairline),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_getDishTypeIcon(recipe), size: 14, color: AppColors.white),
+                          Icon(_getDishTypeIcon(recipe), size: 14, color: scheme.onSurfaceVariant),
                           const SizedBox(width: 4),
                           Text(
                             recipe.cuisine ?? 'Rescue Dish',
                             style: AppTypography.cardMicro.copyWith(
-                              color: AppColors.white,
+                              color: scheme.onSurfaceVariant,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -112,24 +116,6 @@ class DishArt extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  (Color, Color) _getGradientColors(String cuisine) {
-    final lower = cuisine.toLowerCase();
-    if (lower.contains('south indian')) {
-      return (AppColors.dishArtAmber1, AppColors.dishArtAmber2);
-    }
-    if (lower.contains('north indian')) {
-      return (AppColors.dishArtPink1, AppColors.dishArtPink2);
-    }
-    if (lower.contains('chinese')) {
-      return (AppColors.dishArtRed1, AppColors.dishArtRed2);
-    }
-    if (lower.contains('continental') || lower.contains('italian')) {
-      return (AppColors.dishArtGreen1, AppColors.dishArtGreen2);
-    }
-    // Default warm food gradient
-    return (AppColors.dishArtWarm1, AppColors.dishArtWarm2);
   }
 
   String _getMainEmoji(Recipe recipe) {

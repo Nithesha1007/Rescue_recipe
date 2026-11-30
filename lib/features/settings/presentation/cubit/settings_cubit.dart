@@ -65,6 +65,15 @@ class SettingsCubit extends Cubit<SettingsState> {
     );
   }
 
+  Future<void> updateAppLanguage(AppLanguage lang, {bool syncGuideIfDefault = false}) =>
+      updatePreferences(state.preferences.copyWith(
+        appLanguage: lang,
+        guideLanguage: syncGuideIfDefault ? lang.defaultGuideLanguage : null,
+      ));
+
+  Future<void> updateOnboardingPage(int page) =>
+      updatePreferences(state.preferences.copyWith(onboardingPage: page));
+
   Future<void> updateVoiceInputLanguage(VoiceInputLanguage lang) =>
       updatePreferences(state.preferences.copyWith(voiceInputLanguage: lang));
 

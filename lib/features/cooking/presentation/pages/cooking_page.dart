@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -184,7 +185,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'Recipe Completed!',
+                context.l10n.cookingCompletedTitle,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   fontFamily: AppTypography.headingFont,
@@ -193,7 +194,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Great job rescuing food today.',
+                context.l10n.cookingCompletedSub,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -221,7 +222,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
               ),
               const SizedBox(height: AppSpacing.lg),
               AppButton(
-                label: 'Back to Kitchen',
+                label: context.l10n.cookingBackToKitchen,
                 variant: AppButtonVariant.filled,
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -362,7 +363,10 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
               children: [
                 Expanded(
                   child: Text(
-                    'Step ${session.currentStepIndex + 1} of ${session.totalSteps}',
+                    context.l10n.cookingStepOf(
+                      session.currentStepIndex + 1,
+                      session.totalSteps,
+                    ),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.orange,
                       fontWeight: FontWeight.bold,
@@ -710,7 +714,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
             ),
             const SizedBox(height: 2),
             Text(
-              'Command',
+              context.l10n.cookingCommand,
               style: Theme.of(context).textTheme.labelSmall,
             ),
           ],
@@ -748,7 +752,7 @@ class _CookingViewState extends State<_CookingView> with WidgetsBindingObserver 
             ),
             const SizedBox(height: 2),
             Text(
-              'Ask Chef',
+              context.l10n.cookingAskChef,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: state.isChefListening ? AppColors.orange : null,

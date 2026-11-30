@@ -26,6 +26,8 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
   static const String _notifyDayBeforeKey = 'notify_day_before';
   static const String _notifyOnExpiryDayKey = 'notify_on_expiry_day';
   static const String _hasCompletedOnboardingKey = 'has_completed_onboarding';
+  static const String _onboardingPageKey = 'onboarding_page';
+  static const String _appLanguageKey = 'app_language';
   static const String _voiceInputLanguageKey = 'voice_input_language';
   static const String _guideLanguageKey = 'guide_language';
   static const String _displayNameKey = 'display_name';
@@ -74,6 +76,8 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
     final notifyDayBefore = _preferencesBox.get(_notifyDayBeforeKey, defaultValue: 'true') == 'true';
     final notifyOnExpiryDay = _preferencesBox.get(_notifyOnExpiryDayKey, defaultValue: 'true') == 'true';
     final hasOnboarded = _preferencesBox.get(_hasCompletedOnboardingKey, defaultValue: 'false') == 'true';
+    final onboardingPage = int.tryParse(_preferencesBox.get(_onboardingPageKey, defaultValue: '0') ?? '0') ?? 0;
+    final appLanguage = AppLanguage.fromCode(_preferencesBox.get(_appLanguageKey, defaultValue: 'en'));
 
     final voiceInputLangStr = _preferencesBox.get(_voiceInputLanguageKey, defaultValue: 'auto');
     final voiceInputLanguage = VoiceInputLanguage.values.firstWhere(
@@ -138,6 +142,8 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
       notifyDayBefore: notifyDayBefore,
       notifyOnExpiryDay: notifyOnExpiryDay,
       hasCompletedOnboarding: hasOnboarded,
+      onboardingPage: onboardingPage,
+      appLanguage: appLanguage,
       voiceInputLanguage: voiceInputLanguage,
       guideLanguage: guideLanguage,
       displayName: displayName,
@@ -175,6 +181,8 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
     await _preferencesBox.put(_notifyDayBeforeKey, preferences.notifyDayBefore.toString());
     await _preferencesBox.put(_notifyOnExpiryDayKey, preferences.notifyOnExpiryDay.toString());
     await _preferencesBox.put(_hasCompletedOnboardingKey, preferences.hasCompletedOnboarding.toString());
+    await _preferencesBox.put(_onboardingPageKey, preferences.onboardingPage.toString());
+    await _preferencesBox.put(_appLanguageKey, preferences.appLanguage.code);
     await _preferencesBox.put(_voiceInputLanguageKey, preferences.voiceInputLanguage.name);
     await _preferencesBox.put(_guideLanguageKey, preferences.guideLanguage.name);
     await _preferencesBox.put(_displayNameKey, preferences.displayName);

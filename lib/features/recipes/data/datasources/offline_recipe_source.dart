@@ -15,6 +15,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_1',
       title: 'Tomato Spinach Scramble',
+      imageQuery: 'Scrambled eggs',
       minutes: 15,
       servings: 2,
       cuisine: 'Continental',
@@ -72,6 +73,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_2',
       title: 'Potato Onion Hash',
+      imageQuery: 'Hash browns',
       minutes: 25,
       servings: 2,
       cuisine: 'Continental',
@@ -110,6 +112,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_3',
       title: 'Rustic Tomato Onion Soup',
+      imageQuery: 'Tomato soup',
       minutes: 30,
       servings: 3,
       cuisine: 'Continental',
@@ -147,6 +150,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_4',
       title: 'South Indian Tomato Rice',
+      imageQuery: 'Tomato rice',
       minutes: 20,
       servings: 2,
       cuisine: 'South Indian',
@@ -186,6 +190,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_5',
       title: 'Quick Pepper Rasam',
+      imageQuery: 'Rasam',
       minutes: 15,
       servings: 3,
       cuisine: 'South Indian',
@@ -223,6 +228,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_6',
       title: 'Quick Onion Tomato Chutney',
+      imageQuery: 'Tomato chutney',
       minutes: 15,
       servings: 4,
       cuisine: 'South Indian',
@@ -259,6 +265,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_7',
       title: 'Spiced Potato Poriyal',
+      imageQuery: 'Potato curry',
       minutes: 20,
       servings: 2,
       cuisine: 'South Indian',
@@ -296,6 +303,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_8',
       title: 'Homestyle Vegetable Upma',
+      imageQuery: 'Upma',
       minutes: 20,
       servings: 2,
       cuisine: 'South Indian',
@@ -335,6 +343,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_9',
       title: 'Garlic Olive Oil Pasta',
+      imageQuery: 'Spaghetti aglio e olio',
       minutes: 15,
       servings: 2,
       cuisine: 'Continental',
@@ -371,6 +380,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_10',
       title: 'Quick Vegetable Stir-Fry Rice',
+      imageQuery: 'Fried rice',
       minutes: 20,
       servings: 2,
       cuisine: 'Chinese-style',
@@ -410,6 +420,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_11',
       title: 'Spiced Paneer Bhurji',
+      imageQuery: 'Paneer bhurji',
       minutes: 15,
       servings: 2,
       cuisine: 'North Indian',
@@ -447,6 +458,7 @@ class OfflineRecipeSource {
     Recipe(
       id: 'offline_12',
       title: 'Quick Masala Egg Roast',
+      imageQuery: 'Egg curry',
       minutes: 20,
       servings: 2,
       cuisine: 'Quick snacks',

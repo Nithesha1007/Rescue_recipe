@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../l10n/app_localizations.dart';
+
 enum NavTab {
   home('Home', 'Home', Icons.home_outlined, Icons.home),
   kitchen('Kitchen', 'My Kitchen', Icons.kitchen_outlined, Icons.kitchen),
@@ -22,6 +24,22 @@ enum NavTab {
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  String localizedShortLabel(AppLocalizations l10n) => switch (this) {
+        NavTab.home => l10n.navHome,
+        NavTab.kitchen => l10n.navKitchen,
+        NavTab.recipes => l10n.navRecipes,
+        NavTab.insights => l10n.navInsights,
+        NavTab.profile => l10n.navProfile,
+      };
+
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+        NavTab.home => l10n.navHome,
+        NavTab.kitchen => l10n.navKitchenFull,
+        NavTab.recipes => l10n.navRecipes,
+        NavTab.insights => l10n.navInsights,
+        NavTab.profile => l10n.navProfile,
+      };
 }
 
 class NavigationCubit extends Cubit<NavTab> {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/constants/app_strings.dart';
+import 'l10n/app_localizations.dart';
 import 'core/di/injection.dart';
 import 'core/theme/app_theme.dart';
 import 'features/ingredients/presentation/cubit/inventory_cubit.dart';
@@ -81,12 +83,21 @@ class _RescueRecipeAppState extends State<RescueRecipeApp> {
           final themeMode = settingsState.status == SettingsStatus.loaded
               ? settingsState.preferences.themeMode
               : ThemeMode.system;
+          final locale = settingsState.preferences.appLanguage.locale;
 
           return MaterialApp(
             title: AppStrings.appName,
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: AppTheme.light(locale: locale),
+            darkTheme: AppTheme.dark(locale: locale),
             themeMode: themeMode,
             home: widget.home ?? const SplashPage(),
           );

@@ -121,81 +121,50 @@ abstract final class AppDurations {
 abstract final class AppTypography {
   static const String headingFont = 'Fraunces';
   static const String bodyFont = 'Manrope';
+  static const String tamilFont = 'NotoSansTamil';
+  static const String hindiFont = 'NotoSansDevanagari';
+  static const List<String> fallbackFonts = [tamilFont, hindiFont];
 
-  static TextTheme textTheme(Color color) {
-    return const TextTheme(
-      displaySmall: TextStyle(
-        fontFamily: headingFont,
-        fontSize: 32,
-        height: 1.2,
-        fontWeight: FontWeight.w700,
-      ),
-      headlineMedium: TextStyle(
-        fontFamily: headingFont,
-        fontSize: 28,
-        height: 1.25,
-        fontWeight: FontWeight.w700,
-      ),
-      headlineSmall: TextStyle(
-        fontFamily: headingFont,
-        fontSize: 24,
-        height: 1.25,
-        fontWeight: FontWeight.w700,
-      ),
-      titleLarge: TextStyle(
-        fontFamily: headingFont,
-        fontSize: 22,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-      ),
-      titleMedium: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 16,
-        height: 1.35,
-        fontWeight: FontWeight.w600,
-      ),
-      titleSmall: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 14,
-        height: 1.35,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 16,
-        height: 1.45,
-        fontWeight: FontWeight.w400,
-      ),
-      bodyMedium: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 14,
-        height: 1.45,
-        fontWeight: FontWeight.w400,
-      ),
-      bodySmall: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 12,
-        height: 1.4,
-        fontWeight: FontWeight.w400,
-      ),
-      labelLarge: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 14,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-      ),
-      labelMedium: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 12,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-      ),
-      labelSmall: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 11,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-      ),
+  static double scaleFactorForLocale(Locale? locale) => switch (locale?.languageCode) {
+        'ta' => 0.88,
+        'hi' => 0.94,
+        _ => 1.0,
+      };
+
+  static double? lineHeightForLocale(Locale? locale) => switch (locale?.languageCode) {
+        'ta' => 1.35,
+        'hi' => 1.4,
+        _ => null,
+      };
+
+  static TextTheme textTheme(Color color, {Locale? locale}) {
+    final bool isTamil = locale?.languageCode == 'ta';
+    final double scale = scaleFactorForLocale(locale);
+    final double? customHeight = lineHeightForLocale(locale);
+
+    TextStyle s(String family, double size, double height, FontWeight weight) {
+      return TextStyle(
+        fontFamily: family,
+        fontFamilyFallback: fallbackFonts,
+        fontSize: (size * scale).roundToDouble(),
+        height: customHeight ?? height,
+        fontWeight: weight,
+      );
+    }
+
+    return TextTheme(
+      displaySmall: s(headingFont, isTamil ? 28 : 32, 1.2, FontWeight.w700),
+      headlineMedium: s(headingFont, isTamil ? 24 : 28, 1.25, FontWeight.w700),
+      headlineSmall: s(headingFont, isTamil ? 22 : 24, 1.25, FontWeight.w700),
+      titleLarge: s(headingFont, isTamil ? 18 : 22, 1.3, FontWeight.w600),
+      titleMedium: s(bodyFont, 16, 1.35, FontWeight.w600),
+      titleSmall: s(bodyFont, 14, 1.35, FontWeight.w600),
+      bodyLarge: s(bodyFont, 16, 1.45, FontWeight.w400),
+      bodyMedium: s(bodyFont, 14, 1.45, FontWeight.w400),
+      bodySmall: s(bodyFont, 12, 1.4, FontWeight.w400),
+      labelLarge: s(bodyFont, 14, 1.3, FontWeight.w600),
+      labelMedium: s(bodyFont, 12, 1.3, FontWeight.w600),
+      labelSmall: s(bodyFont, 11, 1.3, FontWeight.w500),
     ).apply(bodyColor: color, displayColor: color);
   }
 
@@ -472,12 +441,12 @@ abstract final class AppTheme {
     surfaceContainerHighest: Color(0xFF26352E),
   );
 
-  static ThemeData light() => _build(_lightScheme, AppTokens.light);
+  static ThemeData light({Locale? locale}) => _build(_lightScheme, AppTokens.light, locale: locale);
 
-  static ThemeData dark() => _build(_darkScheme, AppTokens.dark);
+  static ThemeData dark({Locale? locale}) => _build(_darkScheme, AppTokens.dark, locale: locale);
 
-  static ThemeData _build(ColorScheme scheme, AppTokens tokens) {
-    final TextTheme text = AppTypography.textTheme(scheme.onSurface);
+  static ThemeData _build(ColorScheme scheme, AppTokens tokens, {Locale? locale}) {
+    final TextTheme text = AppTypography.textTheme(scheme.onSurface, locale: locale);
     const Size minButton = Size(AppSizes.minTap, AppSizes.minTap);
     const EdgeInsets buttonPadding = EdgeInsets.symmetric(
       horizontal: AppSpacing.xl,

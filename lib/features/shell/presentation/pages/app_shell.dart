@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/responsive_builder.dart';
 import '../../../ingredients/presentation/pages/kitchen_page.dart';
@@ -43,6 +44,7 @@ class AppShell extends StatelessWidget {
         return ResponsiveBuilder(
           builder: (context, size, _) {
             if (size.isCompact) {
+              final l10n = context.l10n;
               return Scaffold(
                 body: body,
                 bottomNavigationBar: NavigationBar(
@@ -53,8 +55,8 @@ class AppShell extends StatelessWidget {
                       NavigationDestination(
                         icon: Icon(t.icon),
                         selectedIcon: Icon(t.selectedIcon),
-                        label: t.shortLabel,
-                        tooltip: t.label,
+                        label: t.localizedShortLabel(l10n),
+                        tooltip: t.localizedLabel(l10n),
                       ),
                   ],
                 ),
@@ -97,6 +99,7 @@ class _Rail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return NavigationRail(
       selectedIndex: selectedIndex,
       onDestinationSelected: onSelect,
@@ -107,7 +110,11 @@ class _Rail extends StatelessWidget {
           NavigationRailDestination(
             icon: Icon(t.icon),
             selectedIcon: Icon(t.selectedIcon),
-            label: Text(t.shortLabel),
+            label: Text(
+              t.localizedShortLabel(l10n),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
       ],
     );

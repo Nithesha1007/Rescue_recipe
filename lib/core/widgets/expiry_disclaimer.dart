@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../constants/app_strings.dart';
+import '../l10n/l10n_extensions.dart';
 import '../theme/app_theme.dart';
 
 /// Permanent safety note. Shown on every main screen.
@@ -22,7 +22,7 @@ class ExpiryDisclaimer extends StatelessWidget {
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
-            AppStrings.expiryDisclaimer,
+            context.l10n.expiryDisclaimer,
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),

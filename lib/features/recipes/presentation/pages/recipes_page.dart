@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
@@ -21,6 +22,7 @@ import '../../data/datasources/saved_recipe_repository.dart';
 import '../../domain/entities/diet_tag.dart';
 import '../../domain/entities/ranked_recipe.dart';
 import '../../domain/entities/recipe.dart';
+import '../../domain/services/media_resolver.dart';
 import '../../domain/entities/rescue_tier.dart';
 import '../../domain/services/dish_image_resolver.dart';
 import '../../domain/utils/recipe_query_parser.dart';
@@ -46,6 +48,9 @@ class _RecipesPageState extends State<RecipesPage> {
   void initState() {
     super.initState();
     _silentAiCheck();
+    if (sl.isRegistered<MediaResolver>()) {
+      sl<MediaResolver>().prefetchBundledRecipePhotos();
+    }
   }
 
   Future<void> _silentAiCheck() async {
@@ -139,11 +144,10 @@ class _RecipesPageState extends State<RecipesPage> {
   Widget build(BuildContext context) {
     return BlocBuilder<RescueSuggestionsCubit, RescueSuggestionsState>(
       builder: (context, state) {
+        final l10n = context.l10n;
         final activeFilterCount = _countActiveFilters(state);
         final atRiskCount = state.atRiskIngredients.length;
-        final subtitle = atRiskCount > 0
-            ? '$atRiskCount ${atRiskCount == 1 ? 'item needs' : 'items need'} attention'
-            : 'Your food is in great shape!';
+        final subtitle = l10n.recipesItemsNeedAttention(atRiskCount);
 
         return Scaffold(
           appBar: AppBar(
@@ -152,7 +156,7 @@ class _RecipesPageState extends State<RecipesPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Rescue',
+                  l10n.recipesTitle,
                   style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 Text(
@@ -247,7 +251,9 @@ class _RecipesPageState extends State<RecipesPage> {
                 ),
                 child: Center(
                   child: Text(
-                    'For you',
+                    context.l10n.recipesSegmentForYou,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: state.selectedSegment == 0 ? FontWeight.bold : FontWeight.normal,
                       color: state.selectedSegment == 0 ? AppColors.orange : AppColors.inkSoft,
@@ -281,7 +287,9 @@ class _RecipesPageState extends State<RecipesPage> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'Saved',
+                        context.l10n.recipesSegmentSaved,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontWeight: state.selectedSegment == 1 ? FontWeight.bold : FontWeight.normal,
                           color: state.selectedSegment == 1 ? AppColors.orange : AppColors.inkSoft,
@@ -322,7 +330,9 @@ class _RecipesPageState extends State<RecipesPage> {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Search or ask for a recipe',
+                        context.l10n.recipesSearchHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: context.text.bodySmall?.copyWith(color: AppColors.inkSoft),
                       ),
                     ),
@@ -640,11 +650,11 @@ class _RecipesPageState extends State<RecipesPage> {
             ] else ...[
               // Tier 1: Cook now
               if (cookNow.isNotEmpty) ...[
-                const _SectionTierHeader(
+                _SectionTierHeader(
                   icon: Icons.bolt_rounded,
                   iconColor: AppColors.orange,
-                  title: 'Cook now',
-                  subtitle: 'All main ingredients available in your kitchen',
+                  title: context.l10n.recipesTierCookNow,
+                  subtitle: context.l10n.recipesTierCookNowSub,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _buildRecipeGrid(context, cookNow),
@@ -653,11 +663,11 @@ class _RecipesPageState extends State<RecipesPage> {
 
               // Tier 2: Almost there
               if (almostThere.isNotEmpty) ...[
-                const _SectionTierHeader(
+                _SectionTierHeader(
                   icon: Icons.hourglass_top_rounded,
                   iconColor: AppColors.medium,
-                  title: 'Almost there',
-                  subtitle: 'Only 1-2 ingredients missing',
+                  title: context.l10n.recipesTierAlmost,
+                  subtitle: context.l10n.recipesTierAlmostSub,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _buildRecipeGrid(context, almostThere),
@@ -666,11 +676,11 @@ class _RecipesPageState extends State<RecipesPage> {
 
               // Tier 3: Uses your items
               if (usesYourItems.isNotEmpty) ...[
-                const _SectionTierHeader(
+                _SectionTierHeader(
                   icon: Icons.shopping_bag_outlined,
                   iconColor: AppColors.orange,
-                  title: 'Uses your items',
-                  subtitle: 'Uses at least 1 ingredient from your kitchen',
+                  title: context.l10n.recipesTierUsesItems,
+                  subtitle: context.l10n.recipesTierUsesItemsSub,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _buildRecipeGrid(context, usesYourItems),
@@ -679,11 +689,11 @@ class _RecipesPageState extends State<RecipesPage> {
 
               // Tier 4: Ideas for later
               if (ideasForLater.isNotEmpty) ...[
-                const _SectionTierHeader(
+                _SectionTierHeader(
                   icon: Icons.bookmark_added_outlined,
                   iconColor: AppColors.inkSoft,
-                  title: 'Ideas for later',
-                  subtitle: 'Needs grocery shopping',
+                  title: context.l10n.recipesTierIdeasLater,
+                  subtitle: context.l10n.recipesTierIdeasLaterSub,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _buildRecipeGrid(context, ideasForLater),

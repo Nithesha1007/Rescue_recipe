@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_page_scaffold.dart';
@@ -41,12 +42,37 @@ class _VoiceLanguageSubPageState extends State<VoiceLanguageSubPage> {
     final cubit = context.read<SettingsCubit>();
 
     return AppPageScaffold(
-      title: 'Voice & Languages',
+      title: context.l10n.profileVoiceLanguages,
       body: SingleChildScrollView(
         child: Column(
           children: [
             SettingsSection(
-              title: 'Voice Input',
+              title: context.l10n.profileAppLanguage,
+              children: [
+                SettingsTile(
+                  icon: Icons.translate_rounded,
+                  title: context.l10n.profileAppLanguage,
+                  subtitle: prefs.appLanguage.nativeName,
+                  bottomControl: Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: AppLanguage.values.map((lang) {
+                      final isSelected = prefs.appLanguage == lang;
+                      return ChoiceChip(
+                        label: Text(lang.nativeName),
+                        selected: isSelected,
+                        selectedColor: AppColors.orange,
+                        onSelected: (val) {
+                          if (val) cubit.updateAppLanguage(lang);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+            SettingsSection(
+              title: context.l10n.onboardingVoiceLangTitle,
               children: [
                 SettingsTile(
                   icon: Icons.mic_rounded,
