@@ -18,6 +18,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
   static const String _speechLocaleKey = 'speech_locale';
   static const String _speechRateKey = 'speech_rate';
   static const String _themeModeKey = 'theme_mode';
+  static const String _themeUserChosenKey = 'theme_user_chosen';
   static const String _currencyKey = 'currency_symbol';
   static const String _customItemValueKey = 'custom_item_value';
   static const String _notificationsEnabledKey = 'notifications_enabled';
@@ -59,12 +60,17 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
     final speechRateStr = _preferencesBox.get(_speechRateKey);
     final speechRate = speechRateStr != null ? double.tryParse(speechRateStr) ?? 0.5 : 0.5;
 
+    final themeUserChosen =
+        _preferencesBox.get(_themeUserChosenKey, defaultValue: 'false') == 'true';
     final themeModeStr = _preferencesBox.get(_themeModeKey);
-    final themeMode = switch (themeModeStr) {
-      'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
-    };
+    final themeMode = themeUserChosen
+        ? switch (themeModeStr) {
+            'light' => ThemeMode.light,
+            'dark' => ThemeMode.dark,
+            'system' => ThemeMode.system,
+            _ => ThemeMode.light,
+          }
+        : ThemeMode.light;
 
     final currency = _preferencesBox.get(_currencyKey, defaultValue: '₹') ?? '₹';
     final customValStr = _preferencesBox.get(_customItemValueKey);
@@ -134,6 +140,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
       speechLocale: speechLocale,
       speechRate: speechRate.clamp(0.3, 0.8),
       themeMode: themeMode,
+      themeUserChosen: themeUserChosen,
       currencySymbol: currency,
       customItemValue: customVal,
       notificationsEnabled: notifEnabled,
@@ -169,6 +176,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
     await _preferencesBox.put(_speechLocaleKey, preferences.speechLocale);
     await _preferencesBox.put(_speechRateKey, preferences.speechRate.toString());
     await _preferencesBox.put(_themeModeKey, preferences.themeMode.name);
+    await _preferencesBox.put(_themeUserChosenKey, preferences.themeUserChosen.toString());
     await _preferencesBox.put(_currencyKey, preferences.currencySymbol);
     if (preferences.customItemValue != null) {
       await _preferencesBox.put(_customItemValueKey, preferences.customItemValue.toString());

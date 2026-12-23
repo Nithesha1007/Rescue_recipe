@@ -12,6 +12,8 @@ import 'recipe_detail_page.dart';
 import 'rescue_recipe_card.dart';
 
 class GeneratedRecipesPage extends StatefulWidget {
+
+  
   const GeneratedRecipesPage({
     super.key,
     required this.recipes,
@@ -40,8 +42,9 @@ class GeneratedRecipesPage extends StatefulWidget {
 }
 
 class _GeneratedRecipesPageState extends State<GeneratedRecipesPage> {
-  // id → resolved photo URL
+  // id → resolved photo URL & credit
   final Map<String, String> _photoUrls = {};
+  final Map<String, String?> _photoCredits = {};
 
   @override
   void initState() {
@@ -53,7 +56,10 @@ class _GeneratedRecipesPageState extends State<GeneratedRecipesPage> {
     for (final r in widget.recipes) {
       final photo = await RecipePhotoLoader.load(r.recipe);
       if (mounted && photo != null && photo.url.isNotEmpty) {
-        setState(() => _photoUrls[r.recipe.id] = photo.url);
+        setState(() {
+          _photoUrls[r.recipe.id] = photo.url;
+          _photoCredits[r.recipe.id] = photo.credit;
+        });
       }
     }
   }
@@ -132,6 +138,7 @@ class _GeneratedRecipesPageState extends State<GeneratedRecipesPage> {
                         child: RescueRecipeCard(
                           ranked: r,
                           photoUrl: _photoUrls[r.recipe.id],
+                          photoCredit: _photoCredits[r.recipe.id],
                           badgeLabel: index == 0 ? 'Best match' : null,
                           badgeIcon: index == 0
                               ? Icons.star_rounded

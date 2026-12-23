@@ -44,7 +44,7 @@ class _RescueActionButtonState extends State<RescueActionButton> {
           height: 48,
           decoration: BoxDecoration(
             gradient: filled
-                ? LinearGradient(colors: [AppColors.orange, AppColors.orangeDark])
+                ? const LinearGradient(colors: [AppColors.orange, AppColors.orangeDark])
                 : null,
             color: filled ? null : scheme.surface,
             borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -81,10 +81,9 @@ class _RescueActionButtonState extends State<RescueActionButton> {
                       Text(
                         widget.label,
                         maxLines: 1,
-                        style: TextStyle(
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: fg,
                           fontWeight: FontWeight.w700,
-                          fontSize: 15,
                         ),
                       ),
                     ],
@@ -215,15 +214,14 @@ class RescueHeroCardV2 extends StatelessWidget {
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.bolt_rounded, size: 14, color: AppColors.white),
-                          SizedBox(width: 4),
+                        children: [
+                          const Icon(Icons.bolt_rounded, size: 14, color: AppColors.white),
+                          const SizedBox(width: 4),
                           Text(
                             "Today's rescue mission",
-                            style: TextStyle(
+                            style: AppTypography.chipLabel.copyWith(
                               color: AppColors.white,
                               fontWeight: FontWeight.w700,
-                              fontSize: 12,
                             ),
                           ),
                         ],

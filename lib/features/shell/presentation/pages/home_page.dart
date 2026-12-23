@@ -148,26 +148,31 @@ class _HomePageState extends State<HomePage> {
           top: false,
           sliver: SliverToBoxAdapter(
             child: ContentContainer(
-              vertical: AppSpacing.md,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _QuickActionsRow(onAdd: _openAddSheet),
-                  const SizedBox(height: 20),
-                  const _ExpiringSoonCardsSection(),
-                  const SizedBox(height: 20),
-                  const _TodayRescueMissionTeaser(),
-                  const SizedBox(height: 20),
-                  KitchenTipCard(
-                    tip: KitchenTip.bundled[_tipIndex],
-                    onNext: _nextTip,
-                    onSpeak: _toggleTipSpeech,
-                    isSpeaking: _isSpeakingTip,
-                  ),
-                  const SizedBox(height: 20),
-                  const ExpiryDisclaimer(),
-                  const SizedBox(height: AppSpacing.xxl),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageGutter,
+                  vertical: AppSpacing.md,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _QuickActionsRow(onAdd: _openAddSheet),
+                    const SizedBox(height: 20),
+                    const _ExpiringSoonCardsSection(),
+                    const SizedBox(height: 20),
+                    const _TodayRescueMissionTeaser(),
+                    const SizedBox(height: 20),
+                    KitchenTipCard(
+                      tip: KitchenTip.bundled[_tipIndex],
+                      onNext: _nextTip,
+                      onSpeak: _toggleTipSpeech,
+                      isSpeaking: _isSpeakingTip,
+                    ),
+                    const SizedBox(height: 20),
+                    const ExpiryDisclaimer(),
+                    const SizedBox(height: AppSpacing.xxl),
+                  ],
+                ),
               ),
             ),
           ),

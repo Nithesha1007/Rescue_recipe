@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
+import '../../../../core/widgets/icon_badge.dart';
 import '../../../../core/widgets/loading_skeleton.dart';
 import '../../../../core/widgets/responsive_builder.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -329,7 +330,7 @@ class _InsightsPageState extends State<InsightsPage> {
     return ContentContainer(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
+          horizontal: AppSpacing.lg,
           vertical: AppSpacing.sm,
         ),
         child: Column(
@@ -342,7 +343,7 @@ class _InsightsPageState extends State<InsightsPage> {
             _buildGhostChartCard(context),
             const SizedBox(height: AppSpacing.md),
             _buildLockedBadgesPreview(context),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             const ExpiryDisclaimer(),
             const SizedBox(height: AppSpacing.xl),
           ],
@@ -352,38 +353,23 @@ class _InsightsPageState extends State<InsightsPage> {
   }
 
   Widget _buildEmptyHero(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.forest, AppColors.forestMid],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(
-                  color: AppColors.orange,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.insights_rounded, color: AppColors.white),
-              ),
-              const SizedBox(width: AppSpacing.sm),
+              const IconBadge(icon: Icons.insights_rounded, isPremium: true),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   'Your impact starts here',
-                  style: text.titleLarge?.copyWith(
-                    color: AppColors.white,
-                    fontWeight: FontWeight.bold,
+                  maxLines: 2,
+                  style: AppTypography.insightsHeroTitle.copyWith(
+                    color: scheme.onSurface,
                   ),
                 ),
               ),
@@ -392,20 +378,24 @@ class _InsightsPageState extends State<InsightsPage> {
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Cook a rescue recipe or mark an item as used to log your first rescue.',
-            style: text.bodyMedium?.copyWith(
-              color: AppColors.white.withValues(alpha: 0.85),
+            style: AppTypography.insightsBody.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AppButton(
-              label: 'Go to My Kitchen',
-              icon: Icons.kitchen_rounded,
-              onPressed: () {
-                context.read<NavigationCubit>().select(NavTab.kitchen);
-              },
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, AppSizes.insightsGoKitchenHeight),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
+            icon: const Icon(Icons.kitchen_rounded, size: AppSizes.iconSm),
+            label: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Go to My Kitchen', maxLines: 1),
+            ),
+            onPressed: () {
+              context.read<NavigationCubit>().select(NavTab.kitchen);
+            },
           ),
         ],
       ),
@@ -413,112 +403,241 @@ class _InsightsPageState extends State<InsightsPage> {
   }
 
   Widget _buildHowItWorksCard(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    const steps = [
+      (
+        icon: Icons.mic_rounded,
+        title: 'Add food',
+        subtitle: 'Speak or type items and expiry.',
+      ),
+      (
+        icon: Icons.restaurant_rounded,
+        title: 'Cook recipes',
+        subtitle: 'Use items expiring first.',
+      ),
+      (
+        icon: Icons.local_fire_department_rounded,
+        title: 'Build streak',
+        subtitle: 'Track weekly food rescued.',
+      ),
+    ];
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'How it works',
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+          Row(
+            children: [
+              const IconBadge(
+                icon: Icons.auto_awesome_rounded,
+                isPremium: true,
+                size: 36,
+                iconSize: 18,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'How it works',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sectionTitle.copyWith(
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
-          _stepRow(
-            context,
-            icon: Icons.mic_rounded,
-            title: 'Add what you have',
-            subtitle: 'Speak or type your ingredients and expiry.',
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _stepRow(
-            context,
-            icon: Icons.restaurant_rounded,
-            title: 'Cook rescue recipes',
-            subtitle: 'Use the items that expire first.',
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _stepRow(
-            context,
-            icon: Icons.local_fire_department_rounded,
-            title: 'Build your streak',
-            subtitle: 'Track what you rescue every week.',
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackRows =
+                  constraints.maxWidth < AppSizes.insightsHowItWorksMinWidth ||
+                      textScale > 1.1;
+              if (stackRows) {
+                return Column(
+                  children: [
+                    for (int i = 0; i < steps.length; i++)
+                      _timelineStepRow(
+                        context,
+                        stepNumber: i + 1,
+                        title: steps[i].title,
+                        subtitle: steps[i].subtitle,
+                        showLineBelow: i < steps.length - 1,
+                      ),
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (int i = 0; i < steps.length; i++) ...[
+                    Expanded(
+                      child: Column(
+                        children: [
+                          IconBadge(icon: steps[i].icon, isPremium: true),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            steps[i].title,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: AppTypography.insightsStepTitle.copyWith(
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            steps[i].subtitle,
+                            textAlign: TextAlign.center,
+                            maxLines: 3,
+                            style: AppTypography.insightsStepCaption.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (i < steps.length - 1)
+                      const SizedBox(width: AppSpacing.sm),
+                  ],
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _stepRow(
+  Widget _timelineStepRow(
     BuildContext context, {
-    required IconData icon,
+    required int stepNumber,
     required String title,
     required String subtitle,
+    required bool showLineBelow,
   }) {
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
+    final scheme = Theme.of(context).colorScheme;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: AppColors.orange.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Icon(icon, color: AppColors.orange, size: 22),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
             children: [
-              Text(
-                title,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: text.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [
+                      AppColors.orange.withValues(alpha: 0.22),
+                      AppColors.amber.withValues(alpha: 0.14),
+                    ],
+                  ),
+                  border: Border.all(
+                    color: AppColors.orange.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    '$stepNumber',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: AppColors.orangeDark,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
                 ),
               ),
+              if (showLineBelow)
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: List.generate(
+                      3,
+                      (_) => Container(
+                        width: 2,
+                        height: 3,
+                        color: AppColors.orange.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: showLineBelow ? AppSpacing.md : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.insightsStepTitle.copyWith(
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 3,
+                    style: AppTypography.insightsStepCaption.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildGhostChartCard(BuildContext context) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
-    const heights = <double>[30, 55, 20, 70, 45, 60, 35];
+    const heights = <double>[24, 48, 18, 60, 38, 52, 30];
     const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
+              const IconBadge(
+                icon: Icons.bar_chart_rounded,
+                isPremium: true,
+                size: 36,
+                iconSize: 18,
+              ),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Weekly rescue activity',
-                  style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sectionTitle.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
                   'Preview',
-                  style: text.labelSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -530,7 +649,7 @@ class _InsightsPageState extends State<InsightsPage> {
               child: Column(
                 children: [
                   SizedBox(
-                    height: 90,
+                    height: AppSizes.insightsGhostBarHeight,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -558,7 +677,7 @@ class _InsightsPageState extends State<InsightsPage> {
                       for (final d in days)
                         Expanded(
                           child: Center(
-                            child: Text(d, style: AppTypography.badgeTiny),
+                            child: Text(d, style: text.labelSmall),
                           ),
                         ),
                     ],
@@ -569,8 +688,8 @@ class _InsightsPageState extends State<InsightsPage> {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Sample bars only. Your real activity appears here after your first rescue.',
-            style: text.bodySmall?.copyWith(
+            'Your real activity appears here after your first rescue.',
+            style: text.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -589,21 +708,27 @@ class _InsightsPageState extends State<InsightsPage> {
     ];
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
+              const IconBadge(
+                icon: Icons.emoji_events_outlined,
+                isPremium: true,
+                size: 36,
+                iconSize: 18,
+              ),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'Achievements to unlock',
-                  style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ),
-              Text(
-                'Illustrative',
-                style: text.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  'Achievements',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sectionTitle.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -616,28 +741,19 @@ class _InsightsPageState extends State<InsightsPage> {
                 Expanded(
                   child: Column(
                     children: [
-                      CircleAvatar(
-                        radius: 26,
-                        backgroundColor:
-                            theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-                        child: Icon(
-                          _achievementIcon(b.$1),
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                      IconBadge(
+                        icon: _achievementIcon(b.$1),
+                        isCircle: true,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         b.$2,
                         textAlign: TextAlign.center,
+                        maxLines: 2,
                         style: text.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Icon(
-                        Icons.lock_outline_rounded,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ],
                   ),
@@ -666,7 +782,7 @@ class _InsightsPageState extends State<InsightsPage> {
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
+            horizontal: AppSpacing.lg,
             vertical: AppSpacing.sm,
           ),
           child: Column(
@@ -721,6 +837,8 @@ class _InsightsPageState extends State<InsightsPage> {
 
               if (summary.topRescuedIngredients.isNotEmpty) ...[
                 const SectionHeader(
+                  icon: Icons.eco_rounded,
+                  premiumIcon: true,
                   title: 'Top Rescued Foods',
                   subtitle: 'Ingredients you saved most often from going to waste',
                 ),
@@ -731,6 +849,8 @@ class _InsightsPageState extends State<InsightsPage> {
 
               if (summary.wasteWatchList.isNotEmpty) ...[
                 const SectionHeader(
+                  icon: Icons.warning_amber_rounded,
+                  premiumIcon: true,
                   title: 'Waste Watch',
                   subtitle: 'Items discarded most often with preservation tips',
                 ),
@@ -741,6 +861,8 @@ class _InsightsPageState extends State<InsightsPage> {
 
               if (achievements.isNotEmpty) ...[
                 const SectionHeader(
+                  icon: Icons.emoji_events_rounded,
+                  premiumIcon: true,
                   title: 'Next Achievements',
                   subtitle: 'Illustrative milestones to aim for',
                 ),
@@ -797,14 +919,15 @@ class _InsightsPageState extends State<InsightsPage> {
               IconButton(
                 icon: const Icon(Icons.share_outlined, color: AppColors.white),
                 tooltip: 'Share Impact',
+                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                padding: EdgeInsets.zero,
                 onPressed: () => _showShareModal(context, summary, currency),
               ),
             ],
           ),
           Text(
             'This week you rescued $n ${n == 1 ? 'item' : 'items'}!',
-            style: text.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
+            style: AppTypography.insightsHeroTitle.copyWith(
               color: AppColors.white,
             ),
           ),
@@ -829,11 +952,17 @@ class _InsightsPageState extends State<InsightsPage> {
                       color: AppColors.white,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      diff >= 0 ? '+$diff vs last week' : '$diff vs last week',
-                      style: text.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.white,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          diff >= 0 ? '+$diff vs last week' : '$diff vs last week',
+                          maxLines: 1,
+                          style: AppTypography.insightsStepCaption.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -841,7 +970,7 @@ class _InsightsPageState extends State<InsightsPage> {
               ),
               Text(
                 'Keep cooking to use up your ingredients.',
-                style: text.bodySmall?.copyWith(
+                style: AppTypography.insightsBody.copyWith(
                   color: AppColors.white.withValues(alpha: 0.85),
                 ),
               ),
@@ -859,6 +988,7 @@ class _InsightsPageState extends State<InsightsPage> {
     const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -870,6 +1000,8 @@ class _InsightsPageState extends State<InsightsPage> {
             children: [
               Text(
                 '28-Day Rescue Streak',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               Row(
@@ -962,7 +1094,12 @@ class _InsightsPageState extends State<InsightsPage> {
                     decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.low),
                   ),
                   const SizedBox(width: 4),
-                  Text('Active Rescue Day', style: text.labelSmall),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Active Rescue Day', maxLines: 1, style: text.labelSmall),
+                    ),
+                  ),
                 ],
               ),
               Row(
@@ -977,7 +1114,12 @@ class _InsightsPageState extends State<InsightsPage> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Text('No Activity', style: text.labelSmall),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('No Activity', maxLines: 1, style: text.labelSmall),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -993,6 +1135,7 @@ class _InsightsPageState extends State<InsightsPage> {
     final maxCount = summary.topRescuedIngredients.first.count;
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
         children: summary.topRescuedIngredients.map((item) {
           final ratio = maxCount > 0 ? (item.count / maxCount).clamp(0.1, 1.0) : 1.0;
@@ -1041,6 +1184,7 @@ class _InsightsPageState extends State<InsightsPage> {
     final text = theme.textTheme;
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
         children: summary.wasteWatchList.map((item) {
           return Padding(
@@ -1128,21 +1272,15 @@ class _InsightsPageState extends State<InsightsPage> {
         behavior: HitTestBehavior.opaque,
         onTap: () => _showAchievementDetails(context, a),
         child: AppCard(
+          padding: const EdgeInsets.all(AppSpacing.cardPadding),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: a.isUnlocked
-                    ? AppColors.orange.withValues(alpha: 0.15)
-                    : theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
-                child: Icon(
-                  _achievementIcon(a.id),
-                  size: 24,
-                  color: a.isUnlocked
-                      ? AppColors.orange
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
+              IconBadge(
+                icon: _achievementIcon(a.id),
+                color: a.isUnlocked
+                    ? AppColors.orange
+                    : theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -1214,30 +1352,39 @@ class _InsightsPageState extends State<InsightsPage> {
     final text = theme.textTheme;
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.info_outline_rounded, color: AppColors.orange, size: 20),
+              const IconBadge(
+                icon: Icons.info_outline_rounded,
+                size: 32,
+                iconSize: 16,
+                radius: 10,
+              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Savings are estimates',
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               TextButton(
                 onPressed: () {
                   context.read<NavigationCubit>().select(NavTab.profile);
                 },
-                child: const Text('Adjust'),
+                child: const Text('Adjust', maxLines: 1),
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             'Based on typical ingredient prices or your own value per item. Change currency and values in Profile.',
-            style: text.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: AppTypography.insightsBody.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -1286,10 +1433,11 @@ class _StatsStrip extends StatelessWidget {
         Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5);
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final stacked =
-              textScale > 1.3 || constraints.maxWidth / items.length < 72;
+              textScale > 1.15 || constraints.maxWidth / items.length < 72;
 
           if (!stacked) {
             return _line(items, divider);
@@ -1347,24 +1495,33 @@ class _StatCell extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(data.icon, size: 20, color: AppColors.orange),
+            IconBadge(
+              icon: data.icon,
+              isPremium: true,
+              size: 36,
+              iconSize: 18,
+            ),
             const SizedBox(height: AppSpacing.xs),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 data.value,
                 maxLines: 1,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                style: AppTypography.bigNumber.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              data.label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: text.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                data.label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: text.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -1379,18 +1536,16 @@ class _StatCell extends StatelessWidget {
 class _WeeklyActivityCard extends StatefulWidget {
   const _WeeklyActivityCard({
     required this.summary,
-    this.startsExpanded = false,
   });
 
   final InsightsSummary summary;
-  final bool startsExpanded;
 
   @override
   State<_WeeklyActivityCard> createState() => _WeeklyActivityCardState();
 }
 
 class _WeeklyActivityCardState extends State<_WeeklyActivityCard> {
-  late bool _expanded = widget.startsExpanded;
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1399,6 +1554,7 @@ class _WeeklyActivityCardState extends State<_WeeklyActivityCard> {
     final rescued = widget.summary.rescuedThisWeek;
 
     return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1419,6 +1575,8 @@ class _WeeklyActivityCardState extends State<_WeeklyActivityCard> {
                         children: [
                           Text(
                             'Weekly activity',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: text.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),

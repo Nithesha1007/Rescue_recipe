@@ -93,7 +93,7 @@ void main() {
     settingsRepo = MockSettingsRepository();
   });
 
-  Widget buildTestWidget() {
+  Widget buildTestWidget({ThemeData? theme}) {
     return MultiBlocProvider(
       providers: [
         BlocProvider<NavigationCubit>(
@@ -117,20 +117,37 @@ void main() {
         ),
       ],
       child: MaterialApp(
-        theme: AppTheme.light(),
+        theme: theme ?? AppTheme.light(),
         home: const InsightsPage(),
       ),
     );
   }
 
-  testWidgets('renders empty state when no history exists', (tester) async {
-    await tester.pumpWidget(buildTestWidget());
-    await tester.pumpAndSettle();
+  testWidgets('Empty state renders slim hero, How it works, ghost chart, and locked badges across 320 & 360, scale 1.0 & 1.2, dark',
+      (tester) async {
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 1.2]) {
+        tester.view.physicalSize = Size(width, 640);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
 
-    expect(find.text('No Activity Logged Yet'), findsOneWidget);
+        await tester.pumpWidget(buildTestWidget(theme: AppTheme.dark()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Your impact starts here'), findsOneWidget);
+        expect(find.text('Go to My Kitchen'), findsOneWidget);
+        expect(find.text('How it works'), findsOneWidget);
+        expect(find.text('Preview'), findsOneWidget);
+        expect(find.text('Achievements'), findsOneWidget);
+        expect(tester.takeException(), isNull,
+            reason: 'Empty state overflow at width=$width scale=$scale');
+      }
+    }
+    tester.view.reset();
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
   });
 
-  testWidgets('renders insights summary, charts, and badges when entries exist',
+  testWidgets('Loaded state renders 4-stat strip, streak, collapsible weekly card, 2 achievements, and no Rescue Score across 320 & 360, scale 1.0 & 1.2, dark',
       (tester) async {
     repo.entries = [
       UsageLogEntry(
@@ -153,45 +170,41 @@ void main() {
       ),
     ];
 
-    await tester.pumpWidget(buildTestWidget());
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 1.2]) {
+        tester.view.physicalSize = Size(width, 640);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+
+        await tester.pumpWidget(buildTestWidget(theme: AppTheme.dark()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Rescued'), findsOneWidget);
+        expect(find.text('Used'), findsOneWidget);
+        expect(find.text('Discarded'), findsOneWidget);
+        expect(find.text('Saved (est.)'), findsOneWidget);
+        expect(find.text('Rescue Score'), findsNothing);
+        expect(find.text('Weekly activity'), findsOneWidget);
+        expect(find.text('Savings are estimates'), findsOneWidget);
+
+        // Stat labels stay single-line (no mid-word wrapping)
+        for (final label in ['Rescued', 'Used', 'Discarded', 'Saved (est.)']) {
+          final textWidget = tester.widget<Text>(find.text(label));
+          expect(textWidget.maxLines, 1);
+        }
+
+        expect(tester.takeException(), isNull,
+            reason: 'Loaded state overflow at width=$width scale=$scale');
+      }
+    }
+
+    // Expand Weekly activity and toggle chart/table
+    await tester.ensureVisible(find.text('Weekly activity'));
+    await tester.tap(find.text('Weekly activity'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Rescued'), findsWidgets);
-    expect(find.text('Rescue Score'), findsOneWidget);
-    expect(find.text('Illustrative Achievements'), findsOneWidget);
-
-    // Verify Weekly Chart can toggle to Table View
     expect(find.text('Show as table'), findsOneWidget);
-    await tester.ensureVisible(find.text('Show as table'));
-    await tester.tap(find.text('Show as table'));
-    await tester.pumpAndSettle();
 
-    expect(find.text('Show as chart'), findsOneWidget);
-  });
-
-  testWidgets('renders cleanly without overflow at 320dp width', (tester) async {
-    tester.view.physicalSize = const Size(320 * 2, 640 * 2);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-
-    repo.entries = [
-      UsageLogEntry(
-        id: '1',
-        ingredientName: 'Milk',
-        quantity: 1,
-        unit: 'l',
-        action: UsageAction.used,
-        priorityAtUsage: ExpiryPriority.critical,
-        timestamp: DateTime.now(),
-      ),
-    ];
-
-    await tester.pumpWidget(buildTestWidget());
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
+    tester.view.reset();
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
   });
 }

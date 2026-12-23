@@ -82,7 +82,9 @@ abstract final class AppSpacing {
   static const double xs = 4;
   static const double sm = 8;
   static const double md = 12;
+  static const double cardPadding = 14;
   static const double lg = 16;
+  static const double pageGutter = 16;
   static const double xl = 24;
   static const double xxl = 32;
 }
@@ -101,6 +103,12 @@ abstract final class AppSizes {
   static const double iconSm = 20;
   static const double icon = 24;
   static const double iconLg = 32;
+  static const double iconBadge = 40;
+  static const double iconBadgeRadius = 12;
+  static const double iconBadgeIcon = 20;
+  static const double iconBadgeBgAlpha = 0.12;
+  static const double iconBadgePremium = 44;
+  static const double iconBadgePremiumIcon = 22;
   static const double ring = 56;
   static const double ringStroke = 6;
   static const double orb = 200;
@@ -132,6 +140,33 @@ abstract final class AppSizes {
   static const double homeActionShadowBlur = 8;
   static const double homeActionShadowOffset = 3;
   static const double homeTextScaleLimit = 2.2;
+  static const double onboardingGutter = 20;
+  static const double onboardingMaxWidth = 560;
+  static const double onboardingIllustration = 88;
+  static const double onboardingIllustrationIcon = 40;
+  static const double onboardingDot = 6;
+  static const double onboardingDotActive = 18;
+  static const double onboardingPrimaryMinWidth = 120;
+  static const double onboardingAllowMinWidth = 76;
+  static const double onboardingChipHeight = 36;
+  static const double onboardingGridTileHeight = 44;
+  static const double onboardingCheckBadge = 18;
+  static const double onboardingSegmentedMinWidth = 300;
+  static const double onboardingSegmentedMaxTextScale = 1.15;
+  static const double onboardingWideGridBreakpoint = 480;
+  static const double onboardingMinHeightForIllustration = 600;
+  static const double onboardingStepBadge = 32;
+  static const double detailsHeaderHeight = 150;
+  static const double detailsHeroRadius = 24;
+  static const double detailsCutoutSize = 110;
+  static const double detailsEmojiCircle = 80;
+  static const double detailsActionHeight = 56;
+  static const double detailsFactIconBadge = 32;
+  static const double detailsFactIcon = 16;
+  static const double detailsFactRadius = 10;
+  static const double insightsGhostBarHeight = 72;
+  static const double insightsGoKitchenHeight = 44;
+  static const double insightsHowItWorksMinWidth = 340;
 }
 
 abstract final class AppDurations {
@@ -173,25 +208,27 @@ abstract final class AppTypography {
       return TextStyle(
         fontFamily: scriptFont ?? family,
         fontFamilyFallback: scriptFont == null ? null : [scriptFont],
-        fontSize: (size * scale).roundToDouble(),
+        fontSize: scale == 1.0
+            ? size
+            : (size * scale * 2).roundToDouble() / 2,
         height: customHeight ?? height,
         fontWeight: weight,
       );
     }
 
     return TextTheme(
-      displaySmall: s(headingFont, isTamil ? 28 : 32, 1.2, FontWeight.w700),
-      headlineMedium: s(headingFont, isTamil ? 24 : 28, 1.25, FontWeight.w700),
+      displaySmall: s(headingFont, isTamil ? 24 : 26, 1.25, FontWeight.w700),
+      headlineMedium: s(headingFont, isTamil ? 22 : 24, 1.25, FontWeight.w700),
       headlineSmall: s(headingFont, isTamil ? 22 : 24, 1.25, FontWeight.w700),
-      titleLarge: s(headingFont, isTamil ? 18 : 22, 1.3, FontWeight.w600),
-      titleMedium: s(bodyFont, 16, 1.35, FontWeight.w600),
-      titleSmall: s(bodyFont, 14, 1.35, FontWeight.w600),
-      bodyLarge: s(bodyFont, 16, 1.45, FontWeight.w400),
-      bodyMedium: s(bodyFont, 14, 1.45, FontWeight.w400),
-      bodySmall: s(bodyFont, 12, 1.4, FontWeight.w400),
-      labelLarge: s(bodyFont, 14, 1.3, FontWeight.w600),
-      labelMedium: s(bodyFont, 12, 1.3, FontWeight.w600),
-      labelSmall: s(bodyFont, 11, 1.3, FontWeight.w500),
+      titleLarge: s(headingFont, isTamil ? 18 : 20, 1.25, FontWeight.w700),
+      titleMedium: s(bodyFont, 16, 1.3, FontWeight.w600),
+      titleSmall: s(bodyFont, 15, 1.3, FontWeight.w600),
+      bodyLarge: s(bodyFont, 15, 1.35, FontWeight.w400),
+      bodyMedium: s(bodyFont, 14, 1.35, FontWeight.w400),
+      bodySmall: s(bodyFont, 12.5, 1.35, FontWeight.w400),
+      labelLarge: s(bodyFont, 15, 1.25, FontWeight.w600),
+      labelMedium: s(bodyFont, 12.5, 1.25, FontWeight.w600),
+      labelSmall: s(bodyFont, 11.5, 1.25, FontWeight.w500),
     ).apply(bodyColor: color, displayColor: color);
   }
 
@@ -209,23 +246,79 @@ abstract final class AppTypography {
 
   static const TextStyle scoreGiant = TextStyle(
       fontFamily: headingFont, fontSize: 56, fontWeight: FontWeight.w800);
+  static const TextStyle sectionTitle = TextStyle(
+    fontFamily: bodyFont,
+    fontSize: 15,
+    height: 1.3,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle onboardingTitle = TextStyle(
+    fontFamily: headingFont,
+    fontSize: 22,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle onboardingBlockLabel = TextStyle(
+    fontFamily: bodyFont,
+    fontSize: 13,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+  );
+  static const TextStyle onboardingLangNative = TextStyle(
+    fontFamily: bodyFont,
+    fontSize: 16,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle bigNumber = TextStyle(
+    fontFamily: headingFont,
+    fontSize: 22,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle insightsHeroTitle = TextStyle(
+    fontFamily: headingFont,
+    fontSize: 18,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle insightsBody = TextStyle(
+    fontFamily: bodyFont,
+    fontSize: 13,
+    height: 1.35,
+    fontWeight: FontWeight.w400,
+  );
+  static const TextStyle insightsStepTitle = TextStyle(
+    fontFamily: bodyFont,
+    fontSize: 13,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+  );
+  static const TextStyle insightsStepCaption = TextStyle(
+    fontFamily: bodyFont,
+    fontSize: 12,
+    height: 1.3,
+    fontWeight: FontWeight.w400,
+  );
   static const TextStyle badgeTiny = TextStyle(
       fontFamily: bodyFont, fontSize: 10, fontWeight: FontWeight.bold);
   static const TextStyle chipLabel =
-      TextStyle(fontFamily: bodyFont, fontSize: 12);
+      TextStyle(fontFamily: bodyFont, fontSize: 12.5, height: 1.25);
   static const TextStyle cardMicro =
       TextStyle(fontFamily: bodyFont, fontSize: 10);
   static const TextStyle cardFine =
-      TextStyle(fontFamily: bodyFont, fontSize: 11);
+      TextStyle(fontFamily: bodyFont, fontSize: 11.5, height: 1.25);
   static const TextStyle homeHeroTitle = TextStyle(
     fontFamily: headingFont,
     fontSize: 22,
+    height: 1.25,
     fontWeight: FontWeight.w700,
   );
   static const TextStyle homePulseNumber = TextStyle(
     fontFamily: headingFont,
-    fontSize: 24,
-    fontWeight: FontWeight.bold,
+    fontSize: 22,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
   );
 
   static const TextStyle shareTitle = TextStyle(
@@ -635,6 +728,16 @@ abstract final class AppTheme {
       ),
       snackBarTheme:
           const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(AppColors.white),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppColors.orange;
+          }
+          return scheme.outlineVariant;
+        }),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surfaceContainer,
         indicatorColor: scheme.primaryContainer,

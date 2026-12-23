@@ -82,7 +82,7 @@ class _RescueRecipeAppState extends State<RescueRecipeApp> {
         builder: (context, settingsState) {
           final themeMode = settingsState.status == SettingsStatus.loaded
               ? settingsState.preferences.themeMode
-              : ThemeMode.system;
+              : ThemeMode.light;
           final locale = settingsState.preferences.appLanguage.locale;
 
           return MaterialApp(
@@ -99,6 +99,14 @@ class _RescueRecipeAppState extends State<RescueRecipeApp> {
             theme: AppTheme.light(locale: locale),
             darkTheme: AppTheme.dark(locale: locale),
             themeMode: themeMode,
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              final clampedScale = mq.textScaler.scale(1.0).clamp(0.9, 1.2);
+              return MediaQuery(
+                data: mq.copyWith(textScaler: TextScaler.linear(clampedScale)),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: widget.home ?? const SplashPage(),
           );
         },

@@ -200,12 +200,12 @@ void main() {
       expect(find.text('Expired 2d ago'), findsWidgets);
       await tester.scrollUntilVisible(find.text('Past its date. Check before use or discard.'), 100);
       expect(find.text('Past its date. Check before use or discard.'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Discard'), 100);
-      expect(find.text('Discard'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Find recipes'), 100);
+      expect(find.text('Find recipes'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Critical ingredient displays "Use today" context banner', (tester) async {
+    testWidgets('Critical ingredient displays "Use soon" context banner', (tester) async {
       final critical = Ingredient(
         id: 'ing_crit',
         name: 'spinach',
@@ -226,12 +226,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Use today'), findsOneWidget);
-      expect(find.text('Expires today'), findsOneWidget);
+      expect(find.text('Use soon'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Ingredient without expiry displays "No expiry date set" banner with Add expiry button',
+    testWidgets('Ingredient without expiry displays "Start tracking this item" banner with quick expiry chips',
         (tester) async {
       final noDate = Ingredient(
         id: 'ing_nodate',
@@ -253,8 +253,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('No expiry date set. Add expiry to track freshness.'), findsOneWidget);
-      expect(find.text('Add expiry'), findsOneWidget);
+      expect(find.text('Start tracking this item'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Tomorrow'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -286,20 +287,19 @@ void main() {
 
       await tester.drag(find.byKey(const Key('ingredient_details_scroll')), const Offset(0, -300));
       await tester.pumpAndSettle();
-      expect(find.text('Quick Stock Use'), findsOneWidget);
-      expect(find.text('Use 1 of 4'), findsOneWidget);
+      expect(find.text('Use 1 of 4 pcs'), findsOneWidget);
 
-      // Increase used amount to 2
+      // Increase used amount to 1.5
       await tester.tap(find.byIcon(Icons.add_circle_outline));
       await tester.pumpAndSettle();
 
-      expect(find.text('Use 1.5 of 4'), findsOneWidget);
+      expect(find.text('Use 1.5 of 4 pcs'), findsOneWidget);
 
       // Tap Update
       await tester.tap(find.text('Update'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Use 1 of 2.5'), findsOneWidget);
+      expect(find.text('Use 1 of 2.5 pcs'), findsOneWidget);
     });
 
     testWidgets('Renders properly in dark mode without throwing exceptions', (tester) async {

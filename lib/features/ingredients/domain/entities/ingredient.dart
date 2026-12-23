@@ -56,21 +56,39 @@ class Ingredient extends Equatable {
     return name[0].toUpperCase() + name.substring(1);
   }
 
-  /// Formatted quantity label (e.g. "2 pcs", "500 g", or "Quantity not specified").
+  /// Formats a numeric [quantity] with a properly pluralized [unit]
+  /// (e.g. "1 pc", "2 pcs", "1 cup", "2 cups").
+  static String formatQuantity(double quantity, String unit) {
+    final formattedQty = (quantity % 1 == 0)
+        ? quantity.toInt().toString()
+        : quantity.toStringAsFixed(1);
+    final trimmed = unit.trim();
+    if (trimmed.isEmpty) return formattedQty;
+
+    final lower = trimmed.toLowerCase();
+    final isOne = quantity == 1;
+    final pluralized = switch (lower) {
+      'pc' || 'pcs' => isOne ? 'pc' : 'pcs',
+      'cup' || 'cups' => isOne ? 'cup' : 'cups',
+      'clove' || 'cloves' => isOne ? 'clove' : 'cloves',
+      'slice' || 'slices' => isOne ? 'slice' : 'slices',
+      'bunch' || 'bunches' => isOne ? 'bunch' : 'bunches',
+      _ => trimmed,
+    };
+    return '$formattedQty $pluralized';
+  }
+
+  /// Formatted quantity label (e.g. "1 pc", "2 pcs", "500 g", or "Quantity not specified").
   /// Always includes a unit when quantity is known.
   String get quantityLabel {
     if (quantity == null) {
       return 'Quantity not specified';
     }
-    final formattedQty = (quantity! % 1 == 0)
-        ? quantity!.toInt().toString()
-        : quantity!.toStringAsFixed(1);
-
     final resolvedUnit = (unit != null && unit!.trim().isNotEmpty)
         ? unit!.trim()
         : IngredientCatalog.resolveDefaultUnit(name);
 
-    return '$formattedQty $resolvedUnit';
+    return formatQuantity(quantity!, resolvedUnit);
   }
 
   /// Calculates expiry priority given an optional [today] date.

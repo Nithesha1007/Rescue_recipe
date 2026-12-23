@@ -84,7 +84,10 @@ class SettingsCubit extends Cubit<SettingsState> {
       updatePreferences(state.preferences.copyWith(diet: diet));
 
   Future<void> updateThemeMode(ThemeMode mode) =>
-      updatePreferences(state.preferences.copyWith(themeMode: mode));
+      updatePreferences(state.preferences.copyWith(
+        themeMode: mode,
+        themeUserChosen: true,
+      ));
 
   Future<void> setThemeMode(ThemeMode mode) => updateThemeMode(mode);
 

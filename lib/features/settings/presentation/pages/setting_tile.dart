@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:rescue_recipe/core/theme/app_theme.dart';
+import 'package:rescue_recipe/core/widgets/icon_badge.dart';
 
 
 
@@ -123,15 +124,7 @@ class SettingsTile extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 22),
-                ),
+                IconBadge(icon: icon, color: color),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

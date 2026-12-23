@@ -91,6 +91,7 @@ void main() {
     expect(find.byType(IngredientDetailsSheet), findsOneWidget);
     expect(find.text('Milk'), findsWidgets);
     expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('Mark used'), 100);
     expect(find.text('Mark used'), findsOneWidget);
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);

@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_page_scaffold.dart';
 import '../../../../core/widgets/settings_tile.dart';
+import '../../../ingredients/data/datasources/demo_ingredients.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../ingredients/presentation/cubit/inventory_state.dart';
 import '../../../insights/presentation/cubit/insights_cubit.dart';
@@ -110,6 +111,22 @@ class DataPrivacySubPage extends StatelessWidget {
                 subtitle: 'Share or back up your inventory, preferences, and rescue stats.',
                 trailing: const Icon(Icons.share_rounded),
                 onTap: () => _exportData(context),
+              ),
+              SettingsTile(
+                icon: Icons.auto_awesome_motion_rounded,
+                title: 'Load Demo Data',
+                subtitle: 'Add sample ingredients to try recipes and alerts.',
+                onTap: () async {
+                  final inventoryCubit = context.read<InventoryCubit>();
+                  final items = DemoIngredients.load();
+                  await inventoryCubit.addMany(items);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Loaded ${items.length} demo ingredients.'),
+                    ),
+                  );
+                },
               ),
               SettingsTile(
                 icon: Icons.delete_forever_rounded,

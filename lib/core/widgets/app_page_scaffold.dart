@@ -32,9 +32,9 @@ class AppPageScaffold extends StatelessWidget {
   final Widget body;
 
   static double horizontalPadding(double width) {
-    if (width < 600) return 20.0;
-    if (width < 840) return 28.0;
-    return 40.0;
+    if (width < 600) return AppSpacing.pageGutter;
+    if (width < 840) return AppSpacing.xl;
+    return AppSpacing.xxl;
   }
 
   @override

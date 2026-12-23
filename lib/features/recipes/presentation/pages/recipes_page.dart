@@ -9,7 +9,6 @@ import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../cooking/presentation/pages/cooking_page.dart';
 import '../../data/datasources/saved_recipe_repository.dart';
 import '../../domain/entities/ranked_recipe.dart';
-import '../../domain/services/media_resolver.dart';
 import '../cubit/rescue_suggestions_cubit.dart';
 import '../cubit/rescue_suggestions_state.dart';
 import '../widgets/ai_generate_sheet.dart';
@@ -27,49 +26,36 @@ class RecipesPage extends StatefulWidget {
 }
 
 class _RecipesPageState extends State<RecipesPage> {
-  /// Cache of resolved photo URLs keyed by recipe ID.
+  /// Cache of resolved photo URLs and credits keyed by recipe ID.
   final Map<String, String> _photoUrls = {};
+  final Map<String, String?> _photoCredits = {};
 
   // Track in-flight requests to avoid redundant calls.
   final Set<String> _resolving = {};
 
-  /// Resolves the photo URL for a recipe using direct image, curated photos, or MediaResolver.
+  /// Resolves the photo URL for a recipe via [RecipePhotoLoader].
   void _resolveRecipeImage(RankedRecipe ranked) {
     final recipe = ranked.recipe;
     final id = recipe.id;
     if (_photoUrls.containsKey(id) || _resolving.contains(id)) return;
 
-    // 1. Direct imageUrl on recipe entity
     if (recipe.imageUrl != null && recipe.imageUrl!.isNotEmpty) {
       _photoUrls[id] = recipe.imageUrl!;
       return;
     }
 
-    // 2. Curated & cached photos from RecipePhotoLoader
     _resolving.add(id);
     RecipePhotoLoader.load(recipe).then((photo) {
       _resolving.remove(id);
       if (photo != null && photo.url.isNotEmpty && mounted) {
-        setState(() => _photoUrls[id] = photo.url);
+        setState(() {
+          _photoUrls[id] = photo.url;
+          _photoCredits[id] = photo.credit;
+        });
       }
     }).catchError((_) {
       _resolving.remove(id);
     });
-
-    // 3. MediaResolver query with title + "indian food"
-    if (sl.isRegistered<MediaResolver>()) {
-      sl<MediaResolver>()
-          .resolveRecipeMedia(
-            recipeTitle: recipe.title,
-            imageQuery: '${recipe.title} indian food',
-            cuisine: recipe.cuisine,
-          )
-          .then((result) {
-        if (result != null && result.url.isNotEmpty && mounted) {
-          setState(() => _photoUrls[id] = result.url);
-        }
-      }).catchError((_) {});
-    }
   }
 
   void _openDetail(RankedRecipe ranked) {
@@ -131,13 +117,12 @@ class _RecipesPageState extends State<RecipesPage> {
         ? sl<SavedRecipeRepository>().isSaved(ranked.recipe.id)
         : false;
 
-    final resolvedUrl = _photoUrls[ranked.recipe.id] ??
-        ranked.recipe.imageUrl ??
-        RecipePhotoLoader.curatedPhotos[ranked.recipe.id];
+    final resolvedUrl = _photoUrls[ranked.recipe.id] ?? ranked.recipe.imageUrl;
 
     return RescueRecipeCard(
       ranked: ranked,
       photoUrl: resolvedUrl,
+      photoCredit: _photoCredits[ranked.recipe.id],
       badgeLabel: badgeLabel,
       badgeIcon: badgeIcon,
       featured: featured,
@@ -176,10 +161,9 @@ class _RecipesPageState extends State<RecipesPage> {
                     l10n.recipesSegmentForYou,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: context.text.titleSmall?.copyWith(
                       fontWeight: state.selectedSegment == 0 ? FontWeight.bold : FontWeight.normal,
                       color: state.selectedSegment == 0 ? AppColors.orange : AppColors.inkSoft,
-                      fontSize: 15,
                     ),
                   ),
                 ),
@@ -214,10 +198,9 @@ class _RecipesPageState extends State<RecipesPage> {
                         l10n.recipesSegmentSaved,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: context.text.titleSmall?.copyWith(
                           fontWeight: state.selectedSegment == 1 ? FontWeight.bold : FontWeight.normal,
                           color: state.selectedSegment == 1 ? AppColors.orange : AppColors.inkSoft,
-                          fontSize: 15,
                         ),
                       ),
                     ],
@@ -289,10 +272,8 @@ class _RecipesPageState extends State<RecipesPage> {
                     ),
                     child: Text(
                       '$activeFilterCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                      style: AppTypography.badgeTiny.copyWith(
+                        color: AppColors.white,
                       ),
                     ),
                   ),

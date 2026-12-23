@@ -462,7 +462,6 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                         Text('Specify quantity', style: text.labelSmall),
                         Switch(
                           value: _hasQuantity,
-                          activeThumbColor: AppColors.orange,
                           onChanged: (val) => setState(() => _hasQuantity = val),
                         ),
                       ],

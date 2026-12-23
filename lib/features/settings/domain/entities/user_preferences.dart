@@ -80,6 +80,7 @@ class UserPreferences extends Equatable {
   final String speechLocale;
   final double speechRate;
   final ThemeMode themeMode;
+  final bool themeUserChosen;
   final String currencySymbol;
   final double? customItemValue;
   final bool notificationsEnabled;
@@ -110,7 +111,8 @@ class UserPreferences extends Equatable {
     this.cuisine = CuisineTag.any,
     this.speechLocale = 'en_IN',
     this.speechRate = 0.5,
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.light,
+    this.themeUserChosen = false,
     this.currencySymbol = '₹',
     this.customItemValue,
     this.notificationsEnabled = true,
@@ -148,6 +150,7 @@ class UserPreferences extends Equatable {
     String? speechLocale,
     double? speechRate,
     ThemeMode? themeMode,
+    bool? themeUserChosen,
     String? currencySymbol,
     double? Function()? customItemValue,
     bool? notificationsEnabled,
@@ -180,6 +183,7 @@ class UserPreferences extends Equatable {
       speechLocale: speechLocale ?? this.speechLocale,
       speechRate: speechRate ?? this.speechRate,
       themeMode: themeMode ?? this.themeMode,
+      themeUserChosen: themeUserChosen ?? this.themeUserChosen,
       currencySymbol: currencySymbol ?? this.currencySymbol,
       customItemValue: customItemValue != null ? customItemValue() : this.customItemValue,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
@@ -215,6 +219,7 @@ class UserPreferences extends Equatable {
         speechLocale,
         speechRate,
         themeMode,
+        themeUserChosen,
         currencySymbol,
         customItemValue,
         notificationsEnabled,

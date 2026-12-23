@@ -26,7 +26,8 @@ class ResponsiveBuilder extends StatelessWidget {
   }
 }
 
-/// Centers content, caps its width and applies responsive page padding.
+/// Centers content and caps its width on tablets/desktop without adding
+/// horizontal page gutter (page gutter is owned by [AppPageScaffold]).
 class ContentContainer extends StatelessWidget {
   const ContentContainer({super.key, required this.child, this.vertical = 0});
 
@@ -35,19 +36,16 @@ class ContentContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsiveBuilder(
-      builder: (context, size, _) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: Responsive.pagePadding(size),
-              vertical: vertical,
-            ),
-            child: child,
-          ),
-        ),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+        child: vertical == 0
+            ? child
+            : Padding(
+                padding: EdgeInsets.symmetric(vertical: vertical),
+                child: child,
+              ),
       ),
     );
   }
