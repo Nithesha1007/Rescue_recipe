@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 
-import '../../../../core/di/injection.dart';
 import '../../../../core/domain/ingredient_vocabulary.dart';
 import '../../../recipes/domain/services/media_resolver.dart';
 
@@ -40,9 +39,66 @@ class IngredientMediaResult {
 class IngredientMediaResolver {
   const IngredientMediaResolver._();
 
+  /// Explicit ingredient id -> PNG filename map for multi-word, camelCase,
+  /// or alias ids so every bundled `assets/ingredients/<id>.png` resolves.
+  static const Map<String, String> explicitIdToFile = {
+    'cookingoil': 'cooking_oil.png',
+    'cooking_oil': 'cooking_oil.png',
+    'oil': 'cooking_oil.png',
+    'mustardseeds': 'mustard_seeds.png',
+    'mustard_seeds': 'mustard_seeds.png',
+    'chilipowder': 'chili_powder.png',
+    'chili_powder': 'chili_powder.png',
+    'corianderpowder': 'coriander_powder.png',
+    'coriander_powder': 'coriander_powder.png',
+    'garammasala': 'garam_masala.png',
+    'garam_masala': 'garam_masala.png',
+    'toordal': 'toor_dal.png',
+    'toor_dal': 'toor_dal.png',
+    'moongdal': 'moong_dal.png',
+    'moong_dal': 'moong_dal.png',
+    'uraddal': 'urad_dal.png',
+    'urad_dal': 'urad_dal.png',
+    'chanadal': 'chana_dal.png',
+    'chana_dal': 'chana_dal.png',
+    'freshcream': 'fresh_cream.png',
+    'fresh_cream': 'fresh_cream.png',
+    'condensedmilk': 'condensed_milk.png',
+    'condensed_milk': 'condensed_milk.png',
+    'dryfish': 'dry_fish.png',
+    'dry_fish': 'dry_fish.png',
+    'chickenliver': 'chicken_liver.png',
+    'chicken_liver': 'chicken_liver.png',
+    'bellpepper': 'bell_pepper.png',
+    'bell_pepper': 'bell_pepper.png',
+    'capsicum': 'bell_pepper.png',
+    'greenchili': 'green_chili.png',
+    'green_chili': 'green_chili.png',
+    'sweetpotato': 'sweet_potato.png',
+    'sweet_potato': 'sweet_potato.png',
+    'greenpeas': 'green_peas.png',
+    'green_peas': 'green_peas.png',
+  };
+
   static String slugFor(String ingredientName) {
-    final canonical = IngredientVocabulary.resolve(ingredientName).trim().toLowerCase();
-    return canonical.replaceAll(RegExp(r'\s+'), '_');
+    final trimmed = ingredientName.trim();
+    if (trimmed.isEmpty) return '';
+    // Convert camelCase (e.g. toorDal) to snake_case before vocabulary lookup
+    final snake = trimmed
+        .replaceAllMapped(
+          RegExp(r'([a-z])([A-Z])'),
+          (m) => '${m[1]}_${m[2]}',
+        )
+        .toLowerCase();
+    final canonical = IngredientVocabulary.resolve(
+      snake.replaceAll('_', ' '),
+    ).trim().toLowerCase();
+    final slug = canonical.replaceAll(RegExp(r'\s+'), '_');
+    final mapped = explicitIdToFile[slug] ?? explicitIdToFile[snake];
+    if (mapped != null) {
+      return mapped.replaceFirst(RegExp(r'\.png$'), '');
+    }
+    return slug;
   }
 
   static Future<String?> findBundledCutoutAsset(

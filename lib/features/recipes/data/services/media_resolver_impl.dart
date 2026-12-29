@@ -1,3 +1,4 @@
+// ignore_for_file: unused_element
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -75,13 +76,8 @@ class MediaResolverImpl implements MediaResolver {
     bool allowAiIllustration = true,
     Set<String>? usedUrls,
   }) async {
-    final poolUrls = usedUrls ?? _assignedUrls;
     final bundle = _assetBundle ?? rootBundle;
     final cleanId = recipeId?.trim() ?? '';
-    final dishSlug = _normalizeKey(recipeTitle);
-    final cacheId = cleanId.isNotEmpty ? cleanId : dishSlug;
-    final cacheKey = '$_cachePrefix$cacheId';
-    final blacklist = _getBlacklist(cacheId);
 
     // 1. Use ONLY bundled assets/recipes/<recipe_id>.jpg.
     // Never use an ingredient, plant, raw item, or unrelated web photo for a dish.

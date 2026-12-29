@@ -284,81 +284,74 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                alignment: WrapAlignment.spaceBetween,
-                                spacing: AppSpacing.sm,
-                                runSpacing: AppSpacing.xs,
+                              Row(
                                 children: [
-                                  Wrap(
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    spacing: AppSpacing.xs,
-                                    runSpacing: AppSpacing.xs,
-                                    children: [
-                                      Text(
-                                        'Ingredients',
-                                        style: text.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.sm,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.orange
-                                              .withValues(alpha: 0.14),
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.pill,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          '${_selectedIngredientNames.length} selected',
-                                          style: text.labelSmall?.copyWith(
-                                            color: AppColors.orangeDark,
+                                  Expanded(
+                                    child: Wrap(
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: AppSpacing.xs,
+                                      runSpacing: AppSpacing.xs,
+                                      children: [
+                                        Text(
+                                          'Ingredients',
+                                          style: text.titleSmall?.copyWith(
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.sm,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.orange
+                                                .withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.pill,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${_selectedIngredientNames.length} selected',
+                                            style: text.labelSmall?.copyWith(
+                                              color: AppColors.orangeDark,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  Wrap(
-                                    spacing: AppSpacing.xs,
-                                    children: [
-                                      TextButton(
-                                        style: TextButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.sm,
-                                          ),
-                                        ),
-                                        onPressed: deduped.isEmpty
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.sm,
+                                      ),
+                                    ),
+                                    onPressed: deduped.isEmpty
+                                        ? null
+                                        : () => _selectAll(deduped),
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Select all', maxLines: 1),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.sm,
+                                      ),
+                                    ),
+                                    onPressed:
+                                        _selectedIngredientNames.isEmpty
                                             ? null
-                                            : () => _selectAll(deduped),
-                                        child: const FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text('Select all', maxLines: 1),
-                                        ),
-                                      ),
-                                      TextButton(
-                                        style: TextButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: AppSpacing.sm,
-                                          ),
-                                        ),
-                                        onPressed:
-                                            _selectedIngredientNames.isEmpty
-                                                ? null
-                                                : _clearSelection,
-                                        child: const FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text('Clear', maxLines: 1),
-                                        ),
-                                      ),
-                                    ],
+                                            : _clearSelection,
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Clear', maxLines: 1),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -376,10 +369,10 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                                     final scale = MediaQuery.textScalerOf(context)
                                         .scale(1.0);
                                     final columns =
-                                        (constraints.maxWidth < 280 ||
-                                                scale >= 1.6)
-                                            ? 2
-                                            : 3;
+                                        (constraints.maxWidth < 260 ||
+                                                scale >= 1.7)
+                                            ? 3
+                                            : 4;
                                     final collapsedCount = columns * 2;
                                     final canExpand =
                                         deduped.length > collapsedCount;
@@ -390,7 +383,7 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                                                 .take(collapsedCount)
                                                 .toList();
                                     final tileExtent =
-                                        76 + (28 * scale.clamp(1.0, 2.0));
+                                        76 + (16 * (scale - 1.0).clamp(0.0, 1.0));
 
                                     return Column(
                                       crossAxisAlignment:
@@ -445,6 +438,12 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                                                   AppSpacing.xs,
                                                 ),
                                                 decoration: BoxDecoration(
+                                                  color: isSel
+                                                      ? AppColors.orange
+                                                          .withValues(
+                                                          alpha: 0.12,
+                                                        )
+                                                      : Colors.transparent,
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                     AppRadius.md,
@@ -572,42 +571,36 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.sm),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: _mealTypes.map((entry) {
-                                final (type, icon) = entry;
-                                final isSel = _selectedMealType == type;
-                                return Padding(
-                                  padding: const EdgeInsets.only(
-                                    right: AppSpacing.xs,
-                                  ),
-                                  child: ChoiceChip(
-                                    avatar: Icon(
-                                      icon,
-                                      size: 16,
-                                      color: isSel
-                                          ? AppColors.orangeDark
-                                          : AppColors.inkSoft,
-                                    ),
-                                    label: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(type, maxLines: 1),
-                                    ),
-                                    selected: isSel,
-                                    showCheckmark: false,
-                                    selectedColor: AppColors.orange
-                                        .withValues(alpha: 0.2),
-                                    onSelected: (sel) {
-                                      if (sel) {
-                                        setState(
-                                            () => _selectedMealType = type);
-                                      }
-                                    },
-                                  ),
-                                );
-                              }).toList(),
-                            ),
+                          Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            children: _mealTypes.map((entry) {
+                              final (type, icon) = entry;
+                              final isSel = _selectedMealType == type;
+                              return ChoiceChip(
+                                avatar: Icon(
+                                  icon,
+                                  size: 16,
+                                  color: isSel
+                                      ? AppColors.orangeDark
+                                      : AppColors.inkSoft,
+                                ),
+                                label: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(type, maxLines: 1),
+                                ),
+                                selected: isSel,
+                                showCheckmark: false,
+                                selectedColor: AppColors.orange
+                                    .withValues(alpha: 0.2),
+                                onSelected: (sel) {
+                                  if (sel) {
+                                    setState(
+                                        () => _selectedMealType = type);
+                                  }
+                                },
+                              );
+                            }).toList(),
                           ),
                         ],
                       ),

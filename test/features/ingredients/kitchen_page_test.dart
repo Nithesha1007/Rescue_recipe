@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rescue_recipe/core/theme/app_theme.dart';
-import 'package:rescue_recipe/core/widgets/expiry_disclaimer.dart';
 import 'package:rescue_recipe/features/ingredients/domain/entities/ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredients.dart';
@@ -106,7 +105,7 @@ void main() {
     await tester.tap(filterBtn);
     await tester.pumpAndSettle();
 
-    expect(find.byType(ExpiryDisclaimer), findsOneWidget);
+    expect(find.text('Dates are estimates. Check before use.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -234,7 +233,7 @@ void main() {
     expect(find.text('Use-first list (jump to Rescue Plan)'), findsOneWidget);
     expect(find.text('Tomorrow (1) • Needs cooking tomorrow'), findsOneWidget);
     expect(find.text('No date (1) • Shelf life unspecified'), findsOneWidget);
-    expect(find.text('Set date'), findsOneWidget);
+    expect(find.text('Add date'), findsOneWidget);
   });
 
   testWidgets(
@@ -259,7 +258,8 @@ void main() {
     await tester.pumpWidget(buildKitchenApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Add expiry dates to see what to use first'), findsOneWidget);
+    expect(find.text('1 item has no expiry date'), findsOneWidget);
+    expect(find.text('Add expiry dates to see what to use first'), findsNothing);
     expect(find.text('All items are in healthy freshness windows'), findsNothing);
     expect(find.text('Add date'), findsOneWidget);
     expect(find.text('No date'), findsNothing);

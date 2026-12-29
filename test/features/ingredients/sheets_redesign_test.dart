@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rescue_recipe/core/theme/app_theme.dart';
 import 'package:rescue_recipe/features/ingredients/domain/entities/ingredient.dart';
+import 'package:rescue_recipe/features/ingredients/domain/utils/ingredient_media_resolver.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredients.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/delete_ingredient.dart';
@@ -154,7 +155,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Bell pepper'), findsOneWidget);
+      expect(find.text('Bell Pepper'), findsOneWidget);
       expect(find.text('Capsicum'), findsNothing);
       expect(find.text('Spinach'), findsOneWidget);
       expect(find.text('Cabbage'), findsOneWidget);
@@ -185,7 +186,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
+      expect(find.text('🧺'), findsOneWidget);
+      expect(find.byIcon(Icons.restaurant_rounded), findsNothing);
       expect(find.text('U'), findsNothing);
       expect(find.byType(Container), findsNothing);
     });
@@ -309,7 +311,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Start tracking this item'), findsOneWidget);
+      expect(find.text('Set expiry'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
       expect(find.text('Tomorrow'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -382,6 +384,61 @@ void main() {
 
       expect(find.text('Apple'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    test('IngredientMediaResolver.slugFor maps camelCase, snake_case, and aliases', () {
+      expect(IngredientMediaResolver.slugFor('toorDal'), 'toor_dal');
+      expect(IngredientMediaResolver.slugFor('toor_dal'), 'toor_dal');
+      expect(IngredientMediaResolver.slugFor('toor dal'), 'toor_dal');
+      expect(IngredientMediaResolver.slugFor('cookingOil'), 'cooking_oil');
+      expect(IngredientMediaResolver.slugFor('oil'), 'cooking_oil');
+      expect(IngredientMediaResolver.slugFor('dryFish'), 'dry_fish');
+      expect(IngredientMediaResolver.slugFor('chickenLiver'), 'chicken_liver');
+      expect(IngredientMediaResolver.slugFor('freshCream'), 'fresh_cream');
+      expect(IngredientMediaResolver.slugFor('mustardSeeds'), 'mustard_seeds');
+    });
+
+    testWidgets('No overflow at 360dp with large text scale across en, ta, and hi', (tester) async {
+      final noDate = Ingredient(
+        id: 'ing_360_nodate',
+        name: 'toor dal',
+        quantity: 500,
+        unit: 'g',
+        addedAt: DateTime(2026, 12, 29),
+        storage: StorageLocation.pantry,
+      );
+
+      for (final code in ['en', 'ta', 'hi']) {
+        tester.view.physicalSize = const Size(360, 760);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+
+        await tester.pumpWidget(
+          buildTestHost(
+            IngredientDetailsSheet(
+              ingredient: noDate,
+              onFindRecipes: () {},
+            ),
+            theme: AppTheme.light(locale: Locale(code)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Find recipes'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Quantity'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Quantity'), findsOneWidget);
+        expect(find.text('Storage'), findsOneWidget);
+        expect(find.text('Added on'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'Overflow for locale=$code');
+      }
+
+      tester.view.reset();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
   });
 }

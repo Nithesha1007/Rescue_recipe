@@ -219,10 +219,25 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                 ),
                 child: Row(
                   children: [
-                    IngredientVisual(
-                      name: hasSelection ? currentName : 'food',
-                      size: 36,
-                    ),
+                    if (hasSelection)
+                      IngredientVisual(
+                        name: currentName,
+                        size: 36,
+                      )
+                    else
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: AppColors.orange.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: const Icon(
+                          Icons.add_shopping_cart_rounded,
+                          size: 20,
+                          color: AppColors.orangeDark,
+                        ),
+                      ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
@@ -356,18 +371,27 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                       child: Row(
                         children: IngredientCategory.values.map((cat) {
                           final isSel = _selectedCategory == cat;
-                          final sampleName =
-                              IngredientCatalog.getIngredientsForCategory(cat)
-                                  .first;
                           return Padding(
                             padding: const EdgeInsets.only(right: AppSpacing.sm),
                             child: ChoiceChip(
-                              avatar: IngredientVisual(name: sampleName, size: 18),
+                              avatar: cat == IngredientCategory.spicesStaples
+                                  ? Icon(
+                                      Icons.spa_rounded,
+                                      size: 16,
+                                      color: isSel
+                                          ? AppColors.orangeDark
+                                          : scheme.onSurfaceVariant,
+                                    )
+                                  : Text(
+                                      cat.emoji,
+                                      style: text.bodyMedium,
+                                    ),
                               label: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(cat.displayName, maxLines: 1),
                               ),
                               selected: isSel,
+                              showCheckmark: false,
                               selectedColor:
                                   AppColors.orange.withValues(alpha: 0.14),
                               side: BorderSide(

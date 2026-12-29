@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/domain/ingredient_emoji.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/debug_logger.dart';
 import '../../../recipes/domain/services/media_resolver.dart';
 import '../../domain/utils/ingredient_catalog.dart';
 import '../../domain/utils/ingredient_media_resolver.dart';
@@ -172,10 +173,20 @@ class _IngredientVisualState extends State<IngredientVisual> {
       );
     }
 
-    return Icon(
-      Icons.restaurant_rounded,
-      size: widget.size * 0.58,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final slug = IngredientMediaResolver.slugFor(widget.name);
+    DebugLogger.general(
+      '[IngredientVisual] Missing asset "assets/ingredients/$slug.png" for "${widget.name}", using basket fallback',
+    );
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: const FittedBox(
+        fit: BoxFit.contain,
+        child: Text(
+          '🧺',
+          style: AppTypography.largeEmoji,
+        ),
+      ),
     );
   }
 }

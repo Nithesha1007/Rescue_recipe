@@ -195,21 +195,22 @@ class RescueHeroCardV2 extends StatelessWidget {
                     showCreditBadge: false,
                     fillParent: true,
                   ),
-                  IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0.35, 1.0],
-                          colors: [
-                            Colors.transparent,
-                            AppColors.ink.withValues(alpha: 0.72),
-                          ],
+                  if (photoUrl != null && photoUrl!.isNotEmpty)
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.35, 1.0],
+                            colors: [
+                              Colors.transparent,
+                              AppColors.ink.withValues(alpha: 0.72),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   Positioned(
                     top: 12,
                     left: 12,
@@ -235,21 +236,22 @@ class RescueHeroCardV2 extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 12,
-                    child: Text(
-                      recipe.title,
-                      maxLines: 2,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontFamily: AppTypography.headingFont,
-                        color: AppColors.white,
-                        fontWeight: FontWeight.w700,
-                        height: 1.15,
+                  if (photoUrl != null && photoUrl!.isNotEmpty)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 12,
+                      child: Text(
+                        recipe.title,
+                        maxLines: 2,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontFamily: AppTypography.headingFont,
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w700,
+                          height: 1.15,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

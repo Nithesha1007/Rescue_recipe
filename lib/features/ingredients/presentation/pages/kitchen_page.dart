@@ -9,9 +9,9 @@ import '../../../../core/domain/expiry_priority.dart';
 import '../../../../core/domain/ingredient_vocabulary.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/error_state.dart';
-import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../../core/widgets/freshness_ring.dart';
 import '../../../../core/widgets/loading_skeleton.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_cubit.dart';
@@ -215,140 +215,268 @@ class _KitchenPageState extends State<KitchenPage> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (sheetCtx, setSheetState) {
           final theme = Theme.of(sheetCtx);
+          final scheme = theme.colorScheme;
           final text = theme.textTheme;
           final tokens = sheetCtx.tokens;
 
+          Widget buildSortOption(String title, IconData icon, KitchenSort sort) {
+            final isSelected = _sortOrder == sort;
+            return InkWell(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                setState(() => _sortOrder = sort);
+                setSheetState(() {});
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: isSelected
+                          ? AppColors.orangeDark
+                          : scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: text.bodyMedium?.copyWith(
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected
+                              ? AppColors.orangeDark
+                              : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      isSelected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      size: 20,
+                      color: isSelected
+                          ? AppColors.orange
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
           return Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+            ),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+              color: scheme.surface,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
             ),
             child: SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Handle & Title
-                    Center(
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                      ),
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Handle & Title
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.pageGutter,
+                      AppSpacing.sm,
+                      AppSpacing.sm,
+                      0,
                     ),
-                    Row(
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: Text('Filter & Sort', style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                        Container(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: scheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.pop(sheetCtx),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Filter & Sort',
+                                style: text.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => Navigator.pop(sheetCtx),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                    const Divider(),
+                  ),
+                  Divider(height: 1, color: tokens.hairline),
 
-                    // Sort Order Section
-                    const SizedBox(height: AppSpacing.xs),
-                    Text('Sort by', style: text.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('Expiring first'),
-                          selected: _sortOrder == KitchenSort.expiringFirst,
-                          onSelected: (_) {
-                            setState(() => _sortOrder = KitchenSort.expiringFirst);
-                            setSheetState(() {});
-                          },
-                        ),
-                        ChoiceChip(
-                          label: const Text('Recently added'),
-                          selected: _sortOrder == KitchenSort.recentlyAdded,
-                          onSelected: (_) {
-                            setState(() => _sortOrder = KitchenSort.recentlyAdded);
-                            setSheetState(() {});
-                          },
-                        ),
-                        ChoiceChip(
-                          label: const Text('By category'),
-                          selected: _sortOrder == KitchenSort.category,
-                          onSelected: (_) {
-                            setState(() => _sortOrder = KitchenSort.category);
-                            setSheetState(() {});
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-
-                    // Categories Grid Filter Section
-                    Text('Categories', style: text.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      children: _categoryTabs.map((tab) {
-                        final isSel = (_selectedCategory == null && tab.key == 'All') ||
-                            _selectedCategory == tab.key;
-                        return FilterChip(
-                          avatar: tab.sampleIngredient.isEmpty
-                              ? const Icon(Icons.restaurant_menu_rounded, size: 18)
-                              : IngredientVisual(name: tab.sampleIngredient, size: 20),
-                          label: Text(tab.displayName),
-                          selected: isSel,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedCategory = tab.key == 'All' ? null : tab.key;
-                            });
-                            setSheetState(() {});
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Freshness Disclaimer Section
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: tokens.hairline),
-                      ),
+                  // Scrollable body
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSpacing.pageGutter),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.info_outline_rounded, color: AppColors.orange, size: 20),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text('Kitchen Expiry Note', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                              ),
-                            ],
+                          Text(
+                            'Sort by',
+                            style: text.labelLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
-                          const SizedBox(height: AppSpacing.xs),
-                          const ExpiryDisclaimer(),
+                          const SizedBox(height: AppSpacing.sm),
+                          AppCard(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                buildSortOption(
+                                  'Expiring first',
+                                  Icons.schedule_rounded,
+                                  KitchenSort.expiringFirst,
+                                ),
+                                Divider(height: 1, color: tokens.hairline),
+                                buildSortOption(
+                                  'Recently added',
+                                  Icons.history_rounded,
+                                  KitchenSort.recentlyAdded,
+                                ),
+                                Divider(height: 1, color: tokens.hairline),
+                                buildSortOption(
+                                  'By category',
+                                  Icons.category_outlined,
+                                  KitchenSort.category,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+
+                          Text(
+                            'Categories',
+                            style: text.labelLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: EdgeInsets.zero,
+                            itemCount: _categoryTabs.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: AppSpacing.sm,
+                              crossAxisSpacing: AppSpacing.sm,
+                              mainAxisExtent: 44,
+                            ),
+                            itemBuilder: (context, index) {
+                              final tab = _categoryTabs[index];
+                              final isSel = (_selectedCategory == null &&
+                                      tab.key == 'All') ||
+                                  _selectedCategory == tab.key;
+                              return InkWell(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.md),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedCategory =
+                                        tab.key == 'All' ? null : tab.key;
+                                  });
+                                  setSheetState(() {});
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSel
+                                        ? AppColors.orange
+                                            .withValues(alpha: 0.14)
+                                        : scheme.surfaceContainerLow,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.md),
+                                    border: Border.all(
+                                      color: isSel
+                                          ? AppColors.orange
+                                          : tokens.hairline,
+                                      width: isSel ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      tab.sampleIngredient.isEmpty
+                                          ? Icon(
+                                              Icons.restaurant_menu_rounded,
+                                              size: 18,
+                                              color: isSel
+                                                  ? AppColors.orangeDark
+                                                  : scheme.onSurfaceVariant,
+                                            )
+                                          : IngredientVisual(
+                                              name: tab.sampleIngredient,
+                                              size: 22,
+                                            ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Expanded(
+                                        child: Text(
+                                          tab.displayName,
+                                          maxLines: 1,
+                                          style: text.labelMedium?.copyWith(
+                                            color: isSel
+                                                ? AppColors.orangeDark
+                                                : scheme.onSurface,
+                                            fontWeight: isSel
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'Dates are estimates. Check before use.',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                  ),
 
-                    // Action buttons
-                    Row(
+                  // Sticky Reset and Apply buttons
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.pageGutter,
+                      AppSpacing.sm,
+                      AppSpacing.pageGutter,
+                      AppSpacing.md,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      border: Border(top: BorderSide(color: tokens.hairline)),
+                    ),
+                    child: Row(
                       children: [
                         Expanded(
                           child: OutlinedButton(
@@ -362,7 +490,7 @@ class _KitchenPageState extends State<KitchenPage> {
                               });
                               Navigator.pop(sheetCtx);
                             },
-                            child: const Text('Reset filters'),
+                            child: const Text('Reset'),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
@@ -374,8 +502,8 @@ class _KitchenPageState extends State<KitchenPage> {
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           );
@@ -915,86 +1043,81 @@ class _KitchenPageState extends State<KitchenPage> {
       children: [
         const SizedBox(height: AppSpacing.xs),
 
-        // 2a. Slim expiry summary: segmented bar only when dated items exist + ONE sentence below
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (datedTotal > 0) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: SizedBox(
-                    height: 6,
-                    child: Row(
-                      children: [
-                        if (expiredC > 0) Expanded(flex: expiredC, child: Container(color: AppColors.expired)),
-                        if (criticalC > 0) ...[
-                          if (expiredC > 0) const SizedBox(width: 4),
-                          Expanded(flex: criticalC, child: Container(color: AppColors.critical)),
+        // 2a. Slim expiry summary (hidden when no-date banner already covers it)
+        if (datedTotal > 0 || noDateItems.isEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (datedTotal > 0) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: SizedBox(
+                      height: 6,
+                      child: Row(
+                        children: [
+                          if (expiredC > 0) Expanded(flex: expiredC, child: Container(color: AppColors.expired)),
+                          if (criticalC > 0) ...[
+                            if (expiredC > 0) const SizedBox(width: 4),
+                            Expanded(flex: criticalC, child: Container(color: AppColors.critical)),
+                          ],
+                          if (highC > 0) ...[
+                            if (expiredC > 0 || criticalC > 0) const SizedBox(width: 4),
+                            Expanded(flex: highC, child: Container(color: AppColors.high)),
+                          ],
+                          if (mediumC > 0) ...[
+                            if (expiredC > 0 || criticalC > 0 || highC > 0) const SizedBox(width: 4),
+                            Expanded(flex: mediumC, child: Container(color: AppColors.medium)),
+                          ],
+                          if (lowC > 0) ...[
+                            if (expiredC > 0 || criticalC > 0 || highC > 0 || mediumC > 0) const SizedBox(width: 4),
+                            Expanded(flex: lowC, child: Container(color: AppColors.low)),
+                          ],
                         ],
-                        if (highC > 0) ...[
-                          if (expiredC > 0 || criticalC > 0) const SizedBox(width: 4),
-                          Expanded(flex: highC, child: Container(color: AppColors.high)),
-                        ],
-                        if (mediumC > 0) ...[
-                          if (expiredC > 0 || criticalC > 0 || highC > 0) const SizedBox(width: 4),
-                          Expanded(flex: mediumC, child: Container(color: AppColors.medium)),
-                        ],
-                        if (lowC > 0) ...[
-                          if (expiredC > 0 || criticalC > 0 || highC > 0 || mediumC > 0) const SizedBox(width: 4),
-                          Expanded(flex: lowC, child: Container(color: AppColors.low)),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  statusSentence,
+                  style: text.bodySmall?.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w500),
                 ),
-                const SizedBox(height: 6),
               ],
-              Text(
-                statusSentence,
-                style: text.bodySmall?.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w500),
-              ),
-            ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
+        ],
 
-        // 2b. Four equal-width zone pills in one row (no cut-off Pantry)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        // 2b. Storage chips in one scrollable row, equal height
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
           child: Row(
             children: [
-              Expanded(
-                child: _buildZoneChip(
-                  'All',
-                  Icons.all_inbox_rounded,
-                  allItems.length,
-                ),
+              _buildZoneChip(
+                'All',
+                Icons.all_inbox_rounded,
+                allItems.length,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: _buildZoneChip(
-                  'Fridge',
-                  Icons.kitchen_rounded,
-                  allItems.where((i) => i.storage == StorageLocation.fridge).length,
-                ),
+              const SizedBox(width: AppSpacing.sm),
+              _buildZoneChip(
+                'Fridge',
+                Icons.kitchen_rounded,
+                allItems.where((i) => i.storage == StorageLocation.fridge).length,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: _buildZoneChip(
-                  'Freezer',
-                  Icons.ac_unit_rounded,
-                  allItems.where((i) => i.storage == StorageLocation.freezer).length,
-                ),
+              const SizedBox(width: AppSpacing.sm),
+              _buildZoneChip(
+                'Freezer',
+                Icons.ac_unit_rounded,
+                allItems.where((i) => i.storage == StorageLocation.freezer).length,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: _buildZoneChip(
-                  'Pantry',
-                  Icons.inventory_2_rounded,
-                  allItems.where((i) => i.storage == StorageLocation.pantry).length,
-                ),
+              const SizedBox(width: AppSpacing.sm),
+              _buildZoneChip(
+                'Pantry',
+                Icons.inventory_2_rounded,
+                allItems.where((i) => i.storage == StorageLocation.pantry).length,
               ),
             ],
           ),
@@ -1002,9 +1125,9 @@ class _KitchenPageState extends State<KitchenPage> {
 
         // 2c. Active category removable chip under zone row
         if (activeTab != null && activeTab.key != 'All') ...[
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.sm),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
             child: Align(
               alignment: Alignment.centerLeft,
               child: InputChip(
@@ -1018,14 +1141,14 @@ class _KitchenPageState extends State<KitchenPage> {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.xs + 2),
+        const SizedBox(height: AppSpacing.md),
 
-        // 3. Search: Travelling gradient border (reduce-motion respected) + StadiumBorder Material
+        // 3. Search: Slim StadiumBorder Material with travelling gradient border
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
           child: _TravellingSearchBorder(
             child: SizedBox(
-              height: 42,
+              height: 40,
               child: Material(
                 color: Theme.of(context).colorScheme.surfaceContainer,
                 shape: const StadiumBorder(),
@@ -1069,9 +1192,9 @@ class _KitchenPageState extends State<KitchenPage> {
           ),
         ),
         if (noDateItems.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xs + 2),
+          const SizedBox(height: AppSpacing.md),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
             child: Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
@@ -1159,7 +1282,7 @@ class _KitchenPageState extends State<KitchenPage> {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.md),
 
         // Item Cards / Grid
         if (filtered.isEmpty)
@@ -1200,8 +1323,8 @@ class _KitchenPageState extends State<KitchenPage> {
       },
       borderRadius: BorderRadius.circular(AppRadius.pill),
       child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         decoration: BoxDecoration(
           color: isSel
               ? AppColors.orange.withValues(alpha: 0.14)
@@ -1280,24 +1403,14 @@ class _KitchenPageState extends State<KitchenPage> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _openDetailsSheet(item),
-          child: Stack(
-            children: [
-              // Thin status colour edge
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 2.5,
-                child: ColoredBox(color: urgency.withValues(alpha: 0.85)),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md + 2,
-                  AppSpacing.sm,
-                  AppSpacing.sm,
-                  AppSpacing.sm,
-                ),
-                child: LayoutBuilder(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            ),
+            child: LayoutBuilder(
                       builder: (context, constraints) {
                         final scale = MediaQuery.textScalerOf(context).scale(1.0);
                         final stackChip = constraints.maxWidth < 300 || scale > 1.25;
@@ -1363,7 +1476,7 @@ class _KitchenPageState extends State<KitchenPage> {
 
                         return Row(
                           children: [
-                            IngredientVisual(name: item.name, size: 60),
+                            IngredientVisual(name: item.name, size: 48),
                             const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: Column(
@@ -1375,17 +1488,21 @@ class _KitchenPageState extends State<KitchenPage> {
                                     style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                   const SizedBox(height: 2),
-                                  Row(
-                                    children: [
-                                      Icon(item.storage.icon, size: 14, color: scheme.onSurfaceVariant),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(item.storage.icon, size: 13, color: scheme.onSurfaceVariant),
+                                        const SizedBox(width: 4),
+                                        Text(
                                           '${item.quantityLabel} • ${item.storage.displayName}',
+                                          maxLines: 1,
                                           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                   if (stackChip) ...[
                                     const SizedBox(height: 6),
@@ -1409,8 +1526,6 @@ class _KitchenPageState extends State<KitchenPage> {
                       },
                     ),
                   ),
-            ],
-          ),
         ),
       ),
     );
@@ -1680,78 +1795,80 @@ class _KitchenPageState extends State<KitchenPage> {
     AppTokens tokens,
   ) {
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     final recipeTitle = _findMatchingRecipeTitle(context, item.name);
     final days = item.daysLeft(today: today);
     final timeText = _formatTimeText(days);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: tokens.hairline),
-      ),
-      child: Row(
-        children: [
-          // Thin vertical line indicator + emoji ring
-          FreshnessRing(
-            daysLeft: days,
-            ingredientName: item.name,
-            size: 38,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: tokens.hairline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openDetailsSheet(item),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
               children: [
-                Text(
-                  item.displayName,
-                  style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                IngredientVisual(name: item.name, size: 48),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.displayName,
+                        style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${item.quantityLabel} • $timeText',
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      if (recipeTitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Try: $recipeTitle',
+                          style: text.labelSmall?.copyWith(
+                            color: AppColors.orangeDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                Text(
-                  '${item.quantityLabel} • $timeText',
-                  style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (recipeTitle != null)
-                  Text(
-                    'Try: $recipeTitle',
-                    style: text.labelSmall?.copyWith(
-                      color: AppColors.orange,
-                      fontWeight: FontWeight.w600,
+                const SizedBox(width: AppSpacing.xs),
+                if (item.expiryDate == null)
+                  ActionChip(
+                    avatar: const Icon(Icons.edit_calendar_rounded, size: 14),
+                    label: const Text('Add date', style: AppTypography.chipLabel),
+                    onPressed: () => _openDetailsSheet(item),
+                  )
+                else
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: AppColors.orange,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    onPressed: () {
+                      context.read<RescueSuggestionsCubit>().toggleFocusIngredient(item.name);
+                      context.read<NavigationCubit>().select(NavTab.recipes);
+                    },
+                    child: const Text('Use now', style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
               ],
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
-          if (item.expiryDate == null)
-            ActionChip(
-              avatar: const Icon(Icons.edit_calendar_rounded, size: 14),
-              label: const Text('Set date', style: AppTypography.chipLabel),
-              onPressed: () {
-                _openDetailsSheet(item);
-              },
-            )
-          else
-            TextButton(
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: AppColors.orange,
-              ),
-              onPressed: () {
-                context.read<RescueSuggestionsCubit>().toggleFocusIngredient(item.name);
-                context.read<NavigationCubit>().select(NavTab.recipes);
-              },
-              child: const Text('Use now', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-        ],
+        ),
       ),
     );
   }

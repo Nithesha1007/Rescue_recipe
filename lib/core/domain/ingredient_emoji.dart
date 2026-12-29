@@ -38,10 +38,12 @@ abstract final class IngredientEmoji {
     'lime': '🍋',
     'orange': '🍊',
     'mango': '🥭',
+    'grapes': '🍇',
+    'pineapple': '🍍',
     'strawberry': '🍓',
+    'kiwi': '🥝',
     'grape': '🍇',
     'watermelon': '🍉',
-    'pineapple': '🍍',
     'coconut': '🥥',
     'avocado': '🥑',
 
@@ -67,16 +69,14 @@ abstract final class IngredientEmoji {
     'chicken': '🍗',
     'mutton': '🍖',
     'fish': '🐟',
+    'crab': '🦀',
+    'squid': '🦑',
     'prawn': '🍤',
     'prawns': '🍤',
     'shrimp': '🍤',
 
-    // Oils & Condiments (unique matches only)
-    'oil': '🫗',
-    'cooking oil': '🫗',
-    'olive oil': '🫗',
+    // Oils & Condiments (unique matches only; powders & oil use assets/ingredients/<id>.png)
     'salt': '🧂',
-    'sugar': '🍬',
     'honey': '🍯',
   };
 
