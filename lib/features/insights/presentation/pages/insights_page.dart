@@ -5,22 +5,21 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_page_scaffold.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../../core/widgets/icon_badge.dart';
 import '../../../../core/widgets/loading_skeleton.dart';
-import '../../../../core/widgets/responsive_builder.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/staggered_entry.dart';
 import '../../../../core/widgets/weekly_bar_chart.dart';
+import '../../../ingredients/presentation/widgets/ingredient_visual.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../../shell/presentation/cubit/navigation_cubit.dart';
-import '../cubit/insights_cubit.dart';
-import '../cubit/insights_state.dart';
 import '../../domain/entities/achievement.dart';
 import '../../domain/entities/insights_summary.dart';
-
-/// How many achievements are shown on the Insights page.
-const int _maxAchievements = 2;
+import '../cubit/insights_cubit.dart';
+import '../cubit/insights_state.dart';
 
 String _daysLabel(int n) => '$n ${n == 1 ? 'day' : 'days'}';
 
@@ -33,6 +32,14 @@ class InsightsPage extends StatefulWidget {
 
 class _InsightsPageState extends State<InsightsPage> {
   final GlobalKey _shareCardKey = GlobalKey();
+
+  static const List<String> _levels = [
+    'Seedling',
+    'Sprout',
+    'Home Cook',
+    'Chef',
+    'Rescue Hero',
+  ];
 
   @override
   void initState() {
@@ -194,7 +201,7 @@ class _InsightsPageState extends State<InsightsPage> {
                   onPressed: () {
                     Navigator.pop(ctx);
                     final textMessage =
-                        '🌱 I just rescued ${summary.rescuedCount} food items and saved an estimated $currency${summary.estimatedMoneySaved.toStringAsFixed(0)} with RescueRecipe! Let\'s reduce food waste together.';
+                        'I rescued ${summary.rescuedCount} food items and saved an estimated $currency${summary.estimatedMoneySaved.toStringAsFixed(0)} with RescueRecipe!';
                     SharePlus.instance.share(ShareParams(text: textMessage));
                   },
                 ),
@@ -271,7 +278,7 @@ class _InsightsPageState extends State<InsightsPage> {
                     children: [
                       Text('Status', style: text.labelMedium),
                       Text(
-                        achievement.isUnlocked ? 'Unlocked 🎉' : 'In Progress (${achievement.progressHint})',
+                        achievement.isUnlocked ? 'Unlocked' : 'In Progress (${achievement.progressHint})',
                         style: text.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: achievement.isUnlocked ? AppColors.low : AppColors.orange,
@@ -296,30 +303,24 @@ class _InsightsPageState extends State<InsightsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Impact & Insights'),
-      ),
-      body: SafeArea(
-        child: BlocBuilder<InsightsCubit, InsightsState>(
-          builder: (context, state) {
-            return switch (state.status) {
-              InsightsStatus.initial || InsightsStatus.loading =>
-                const ContentContainer(
-                  child: Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: LoadingSkeletonList(count: 4),
-                  ),
-                ),
-              InsightsStatus.error => ErrorState(
-                  message: state.errorMessage ?? 'Failed to load insights.',
-                  onRetry: () => context.read<InsightsCubit>().loadInsights(),
-                ),
-              InsightsStatus.empty => _buildEmptyState(context),
-              InsightsStatus.loaded => _buildLoadedState(context, state),
-            };
-          },
-        ),
+    return AppPageScaffold(
+      title: 'Impact & Insights',
+      padding: EdgeInsets.zero,
+      body: BlocBuilder<InsightsCubit, InsightsState>(
+        builder: (context, state) {
+          return switch (state.status) {
+            InsightsStatus.initial || InsightsStatus.loading => const Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: LoadingSkeletonList(count: 4),
+              ),
+            InsightsStatus.error => ErrorState(
+                message: state.errorMessage ?? 'Failed to load insights.',
+                onRetry: () => context.read<InsightsCubit>().loadInsights(),
+              ),
+            InsightsStatus.empty => _buildEmptyState(context),
+            InsightsStatus.loaded => _buildLoadedState(context, state),
+          };
+        },
       ),
     );
   }
@@ -327,47 +328,78 @@ class _InsightsPageState extends State<InsightsPage> {
   // ───────────────────────── EMPTY STATE ─────────────────────────
 
   Widget _buildEmptyState(BuildContext context) {
-    return ContentContainer(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.sm,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildEmptyHero(context),
-            const SizedBox(height: AppSpacing.md),
-            _buildHowItWorksCard(context),
-            const SizedBox(height: AppSpacing.md),
-            _buildGhostChartCard(context),
-            const SizedBox(height: AppSpacing.md),
-            _buildLockedBadgesPreview(context),
-            const SizedBox(height: AppSpacing.md),
-            const ExpiryDisclaimer(),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-        ),
+    final width = MediaQuery.sizeOf(context).width;
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppPageScaffold.horizontalPadding(width),
+        vertical: AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StaggeredEntry(index: 0, child: _buildEmptyHero(context)),
+          const SizedBox(height: AppSpacing.lg),
+          StaggeredEntry(index: 1, child: _buildHowItWorksCard(context)),
+          const SizedBox(height: AppSpacing.lg),
+          StaggeredEntry(index: 2, child: _buildGhostChartCard(context)),
+          const SizedBox(height: AppSpacing.lg),
+          StaggeredEntry(index: 3, child: _buildLockedBadgesPreview(context)),
+          const SizedBox(height: AppSpacing.lg),
+          const ExpiryDisclaimer(),
+          const SizedBox(height: AppSpacing.xl),
+        ],
       ),
     );
   }
 
   Widget _buildEmptyHero(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = context.tokens;
 
-    return AppCard(
+    return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.orange.withValues(alpha: 0.12),
+            scheme.surfaceContainerLow,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: tokens.hairline),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const IconBadge(icon: Icons.insights_rounded, isPremium: true),
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      value: 0.0,
+                      strokeWidth: 4,
+                      backgroundColor: scheme.outlineVariant.withValues(alpha: 0.4),
+                      valueColor: const AlwaysStoppedAnimation<Color>(AppColors.orange),
+                    ),
+                    const _AnimatedIntCount(
+                      target: 0,
+                      suffix: '%',
+                      style: AppTypography.chipLabel,
+                      color: AppColors.orangeDark,
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   'Your impact starts here',
-                  maxLines: 2,
                   style: AppTypography.insightsHeroTitle.copyWith(
                     color: scheme.onSurface,
                   ),
@@ -440,8 +472,6 @@ class _InsightsPageState extends State<InsightsPage> {
               Expanded(
                 child: Text(
                   'How it works',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.sectionTitle.copyWith(
                     color: scheme.onSurface,
                   ),
@@ -481,7 +511,6 @@ class _InsightsPageState extends State<InsightsPage> {
                           Text(
                             steps[i].title,
                             textAlign: TextAlign.center,
-                            maxLines: 2,
                             style: AppTypography.insightsStepTitle.copyWith(
                               color: scheme.onSurface,
                             ),
@@ -490,7 +519,6 @@ class _InsightsPageState extends State<InsightsPage> {
                           Text(
                             steps[i].subtitle,
                             textAlign: TextAlign.center,
-                            maxLines: 3,
                             style: AppTypography.insightsStepCaption.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -498,8 +526,7 @@ class _InsightsPageState extends State<InsightsPage> {
                         ],
                       ),
                     ),
-                    if (i < steps.length - 1)
-                      const SizedBox(width: AppSpacing.sm),
+                    if (i < steps.length - 1) const SizedBox(width: AppSpacing.sm),
                   ],
                 ],
               );
@@ -519,176 +546,121 @@ class _InsightsPageState extends State<InsightsPage> {
   }) {
     final scheme = Theme.of(context).colorScheme;
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.orange.withValues(alpha: 0.22),
-                      AppColors.amber.withValues(alpha: 0.14),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: AppColors.orange.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    '$stepNumber',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: AppColors.orangeDark,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Column(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.orange.withValues(alpha: 0.14),
+                border: Border.all(
+                  color: AppColors.orange.withValues(alpha: 0.45),
                 ),
               ),
-              if (showLineBelow)
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: List.generate(
-                      3,
-                      (_) => Container(
-                        width: 2,
-                        height: 3,
-                        color: AppColors.orange.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  ),
+              child: Text(
+                '$stepNumber',
+                style: AppTypography.chipLabel.copyWith(
+                  color: AppColors.orangeDark,
+                  fontWeight: FontWeight.w700,
                 ),
-            ],
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: showLineBelow ? AppSpacing.md : 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTypography.insightsStepTitle.copyWith(
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 3,
-                    style: AppTypography.insightsStepCaption.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
               ),
             ),
+            if (showLineBelow)
+              Container(
+                width: 2,
+                height: 22,
+                margin: const EdgeInsets.symmetric(vertical: 3),
+                color: AppColors.orange.withValues(alpha: 0.25),
+              ),
+          ],
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 3, bottom: AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.insightsStepTitle.copyWith(
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppTypography.insightsStepCaption.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildGhostChartCard(BuildContext context) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
-    const heights = <double>[24, 48, 18, 60, 38, 52, 30];
-    const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final now = DateTime.now();
+    final previewItems = <WeeklyBarChartItem>[
+      WeeklyBarChartItem(dayLabel: 'Mon', rescuedCount: 2, usedCount: 1, discardedCount: 0, date: now),
+      WeeklyBarChartItem(dayLabel: 'Tue', rescuedCount: 3, usedCount: 2, discardedCount: 0, date: now),
+      WeeklyBarChartItem(dayLabel: 'Wed', rescuedCount: 1, usedCount: 2, discardedCount: 0, date: now),
+      WeeklyBarChartItem(dayLabel: 'Thu', rescuedCount: 4, usedCount: 1, discardedCount: 0, date: now),
+      WeeklyBarChartItem(dayLabel: 'Fri', rescuedCount: 2, usedCount: 1, discardedCount: 0, date: now),
+      WeeklyBarChartItem(dayLabel: 'Sat', rescuedCount: 3, usedCount: 2, discardedCount: 0, date: now),
+      WeeklyBarChartItem(dayLabel: 'Sun', rescuedCount: 2, usedCount: 1, discardedCount: 0, date: now),
+    ];
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             children: [
-              const IconBadge(
-                icon: Icons.bar_chart_rounded,
-                isPremium: true,
-                size: 36,
-                iconSize: 18,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Weekly rescue activity',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.sectionTitle.copyWith(
-                    color: theme.colorScheme.onSurface,
-                  ),
+              Text(
+                'Weekly activity',
+                style: AppTypography.sectionTitle.copyWith(
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
+                  vertical: 2,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+                  color: AppColors.orange.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
                   'Preview',
-                  style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+                  style: text.labelSmall?.copyWith(
+                    color: AppColors.orangeDark,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          ExcludeSemantics(
-            child: Opacity(
-              opacity: 0.55,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: AppSizes.insightsGhostBarHeight,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (final h in heights)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                              child: Container(
-                                height: h,
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.outlineVariant,
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(6),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: [
-                      for (final d in days)
-                        Expanded(
-                          child: Center(
-                            child: Text(d, style: text.labelSmall),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
           const SizedBox(height: AppSpacing.sm),
+          WeeklyBarChart(items: previewItems, height: 132, isPreview: true),
           Text(
-            'Your real activity appears here after your first rescue.',
+            'Sample preview — your real activity appears here after your first rescue.',
             style: text.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -724,8 +696,6 @@ class _InsightsPageState extends State<InsightsPage> {
               Expanded(
                 child: Text(
                   'Achievements',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppTypography.sectionTitle.copyWith(
                     color: theme.colorScheme.onSurface,
                   ),
@@ -741,17 +711,48 @@ class _InsightsPageState extends State<InsightsPage> {
                 Expanded(
                   child: Column(
                     children: [
-                      IconBadge(
-                        icon: _achievementIcon(b.$1),
-                        isCircle: true,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          IconBadge(
+                            icon: _achievementIcon(b.$1),
+                            isCircle: true,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: context.tokens.hairline,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.lock_outline_rounded,
+                                size: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         b.$2,
                         textAlign: TextAlign.center,
-                        maxLines: 2,
                         style: text.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'Locked',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.cardMicro.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
@@ -774,123 +775,160 @@ class _InsightsPageState extends State<InsightsPage> {
     final currency = context.watch<SettingsCubit>().state.preferences.currencySymbol;
     final theme = Theme.of(context);
     final text = theme.textTheme;
-    final achievements = _pickAchievements(summary.achievements);
+    final width = MediaQuery.sizeOf(context).width;
 
-    return ContentContainer(
-      child: RefreshIndicator(
-        onRefresh: () => context.read<InsightsCubit>().loadInsights(),
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeroSummaryCard(context, summary, currency),
-              const SizedBox(height: AppSpacing.md),
+    return RefreshIndicator(
+      onRefresh: () => context.read<InsightsCubit>().loadInsights(),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppPageScaffold.horizontalPadding(width),
+          vertical: AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StaggeredEntry(
+              index: 0,
+              child: _buildHeroSummaryCard(context, summary, currency),
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
-              // Rescued / Used / Discarded / Saved in ONE row.
-              _StatsStrip(
+            // 2x2 Bento Stats Grid
+            StaggeredEntry(
+              index: 1,
+              child: _BentoStatsGrid(
                 items: [
-                  _StatData(
+                  _BentoStatData(
                     icon: Icons.eco_rounded,
-                    value: '${summary.rescuedCount}',
+                    tint: AppColors.low,
+                    intValue: summary.rescuedCount,
                     label: 'Rescued',
                   ),
-                  _StatData(
+                  _BentoStatData(
                     icon: Icons.check_circle_outline_rounded,
-                    value: '${summary.usedCount}',
+                    tint: AppColors.orange,
+                    intValue: summary.usedCount,
                     label: 'Used',
                   ),
-                  _StatData(
+                  _BentoStatData(
                     icon: Icons.delete_outline_rounded,
-                    value: '${summary.discardedCount}',
+                    tint: AppColors.critical,
+                    intValue: summary.discardedCount,
                     label: 'Discarded',
                   ),
-                  _StatData(
+                  _BentoStatData(
                     icon: Icons.savings_outlined,
-                    value: '$currency${summary.estimatedMoneySaved.toStringAsFixed(0)}',
+                    tint: AppColors.forestMid,
+                    intValue: summary.estimatedMoneySaved.round(),
+                    prefix: currency,
                     label: 'Saved (est.)',
                   ),
                 ],
               ),
-              if (summary.unpricedRescuedCount > 0) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '* ${summary.unpricedRescuedCount} rescued item(s) had no price estimate and were excluded from the money total.',
-                  style: text.labelSmall?.copyWith(
-                    fontStyle: FontStyle.italic,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.md),
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
-              _buildStreakCalendarCard(context, summary),
-              const SizedBox(height: AppSpacing.md),
+            // Wide Streak Bento Tile
+            StaggeredEntry(
+              index: 2,
+              child: _buildStreakCalendarCard(context, summary),
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
-              // Compact, collapsible weekly chart.
-              _WeeklyActivityCard(summary: summary),
-              const SizedBox(height: AppSpacing.md),
+            // Weekly Chart Card
+            StaggeredEntry(
+              index: 3,
+              child: _WeeklyActivityCard(summary: summary),
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
-              if (summary.topRescuedIngredients.isNotEmpty) ...[
-                const SectionHeader(
-                  icon: Icons.eco_rounded,
-                  premiumIcon: true,
-                  title: 'Top Rescued Foods',
-                  subtitle: 'Ingredients you saved most often from going to waste',
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _buildTopRescuedCard(context, summary),
-                const SizedBox(height: AppSpacing.md),
-              ],
+            // Level Ladder (5 nodes)
+            StaggeredEntry(
+              index: 4,
+              child: _buildLevelLadderCard(context, summary),
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
-              if (summary.wasteWatchList.isNotEmpty) ...[
-                const SectionHeader(
-                  icon: Icons.warning_amber_rounded,
-                  premiumIcon: true,
-                  title: 'Waste Watch',
-                  subtitle: 'Items discarded most often with preservation tips',
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _buildWasteWatchCard(context, summary),
-                const SizedBox(height: AppSpacing.md),
-              ],
-
-              if (achievements.isNotEmpty) ...[
-                const SectionHeader(
-                  icon: Icons.emoji_events_rounded,
-                  premiumIcon: true,
-                  title: 'Next Achievements',
-                  subtitle: 'Illustrative milestones to aim for',
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                for (var i = 0; i < achievements.length; i++) ...[
-                  _buildAchievementTile(context, achievements[i]),
-                  if (i != achievements.length - 1)
-                    const SizedBox(height: AppSpacing.sm),
-                ],
-                const SizedBox(height: AppSpacing.md),
-              ],
-
-              _buildSavingsEstimateCard(context),
+            // Achievements Horizontal Carousel
+            if (summary.achievements.isNotEmpty) ...[
+              const SectionHeader(
+                icon: Icons.emoji_events_rounded,
+                premiumIcon: true,
+                title: 'Achievements',
+                subtitle: 'Illustrative milestones to aim for',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              StaggeredEntry(
+                index: 5,
+                child: _buildAchievementsCarousel(context, summary.achievements),
+              ),
               const SizedBox(height: AppSpacing.lg),
-
-              const ExpiryDisclaimer(),
-              const SizedBox(height: AppSpacing.xl),
             ],
-          ),
+
+            if (summary.topRescuedIngredients.isNotEmpty) ...[
+              const SectionHeader(
+                icon: Icons.eco_rounded,
+                premiumIcon: true,
+                title: 'Top Rescued Foods',
+                subtitle: 'Ingredients you saved most often from going to waste',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              StaggeredEntry(
+                index: 6,
+                child: _buildTopRescuedCard(context, summary),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+
+            if (summary.wasteWatchList.isNotEmpty) ...[
+              const SectionHeader(
+                icon: Icons.warning_amber_rounded,
+                premiumIcon: true,
+                title: 'Waste Watch',
+                subtitle: 'Items discarded most often with preservation tips',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              StaggeredEntry(
+                index: 7,
+                child: _buildWasteWatchCard(context, summary),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+
+            StaggeredEntry(
+              index: 8,
+              child: _buildMoneySavedAndShareCard(context, summary, currency),
+            ),
+            if (summary.unpricedRescuedCount > 0) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '* ${summary.unpricedRescuedCount} rescued item(s) had no price estimate and were excluded from the money total.',
+                style: text.labelSmall?.copyWith(
+                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.lg),
+
+            const ExpiryDisclaimer(),
+            const SizedBox(height: AppSpacing.xl),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildHeroSummaryCard(BuildContext context, InsightsSummary summary, String currency) {
+  Widget _buildHeroSummaryCard(
+    BuildContext context,
+    InsightsSummary summary,
+    String currency,
+  ) {
     final text = Theme.of(context).textTheme;
     final diff = summary.weekOverWeekDiff;
     final n = summary.rescuedThisWeek;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -903,7 +941,7 @@ class _InsightsPageState extends State<InsightsPage> {
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -912,7 +950,7 @@ class _InsightsPageState extends State<InsightsPage> {
                   'Weekly Overview',
                   style: text.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.white.withValues(alpha: 0.8),
+                    color: AppColors.white.withValues(alpha: 0.85),
                   ),
                 ),
               ),
@@ -925,56 +963,141 @@ class _InsightsPageState extends State<InsightsPage> {
               ),
             ],
           ),
-          Text(
-            'This week you rescued $n ${n == 1 ? 'item' : 'items'}!',
-            style: AppTypography.insightsHeroTitle.copyWith(
-              color: AppColors.white,
-            ),
-          ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final narrow = constraints.maxWidth < 270;
+              final ring = SizedBox(
+                width: 92,
+                height: 92,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: disableAnimations ? summary.levelProgress : 0,
+                    end: summary.levelProgress,
+                  ),
+                  duration: disableAnimations ? Duration.zero : AppDurations.slow,
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) {
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 92,
+                          height: 92,
+                          child: CircularProgressIndicator(
+                            value: value.clamp(0.04, 1.0),
+                            strokeWidth: 7,
+                            strokeCap: StrokeCap.round,
+                            backgroundColor: AppColors.white.withValues(alpha: 0.18),
+                            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.orange),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              summary.levelName,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: text.labelMedium?.copyWith(
+                                color: AppColors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      diff >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                      size: 14,
-                      color: AppColors.white,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
+              );
+
+              final info = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      _AnimatedIntCount(
+                        target: n,
+                        style: AppTypography.bigNumber,
+                        color: AppColors.white,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
                         child: Text(
-                          diff >= 0 ? '+$diff vs last week' : '$diff vs last week',
-                          maxLines: 1,
-                          style: AppTypography.insightsStepCaption.copyWith(
+                          'rescued this week',
+                          style: text.titleSmall?.copyWith(
+                            color: AppColors.white.withValues(alpha: 0.9),
                             fontWeight: FontWeight.w600,
-                            color: AppColors.white,
                           ),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'This week you rescued $n ${n == 1 ? 'item' : 'items'}',
+                    style: AppTypography.insightsBody.copyWith(
+                      color: AppColors.white.withValues(alpha: 0.85),
                     ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          diff >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                          size: 14,
+                          color: AppColors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              diff >= 0 ? '+$diff vs last week' : '$diff vs last week',
+                              maxLines: 1,
+                              style: AppTypography.insightsStepCaption.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(child: ring),
+                    const SizedBox(height: AppSpacing.md),
+                    info,
                   ],
-                ),
-              ),
-              Text(
-                'Keep cooking to use up your ingredients.',
-                style: AppTypography.insightsBody.copyWith(
-                  color: AppColors.white.withValues(alpha: 0.85),
-                ),
-              ),
-            ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  ring,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(child: info),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -985,7 +1108,7 @@ class _InsightsPageState extends State<InsightsPage> {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     final days = summary.streakCalendar28Days;
-    const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -999,9 +1122,7 @@ class _InsightsPageState extends State<InsightsPage> {
             runSpacing: AppSpacing.xs,
             children: [
               Text(
-                '28-Day Rescue Streak',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                'Streak',
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               Row(
@@ -1027,12 +1148,16 @@ class _InsightsPageState extends State<InsightsPage> {
           ),
           const SizedBox(height: AppSpacing.sm),
 
-          // Day labels: 7 equal columns, aligned with the dots below.
           Row(
             children: [
               for (final d in dayLabels)
                 Expanded(
-                  child: Center(child: Text(d, style: AppTypography.badgeTiny)),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(d, maxLines: 1, style: AppTypography.badgeTiny),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -1079,52 +1204,248 @@ class _InsightsPageState extends State<InsightsPage> {
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLevelLadderCard(BuildContext context, InsightsSummary summary) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+    final currentIndex = _levels.indexOf(summary.levelName).clamp(0, _levels.length - 1);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Wrap(
-            alignment: WrapAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.xs,
+            spacing: AppSpacing.sm,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.low),
+              Text(
+                'Level ladder',
+                style: AppTypography.sectionTitle.copyWith(color: scheme.onSurface),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: context.tokens.hairline),
+                ),
+                child: Text(
+                  'Illustrative',
+                  style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (int i = 0; i < _levels.length; i++) ...[
+                Expanded(
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: 2,
+                              color: i == 0
+                                  ? Colors.transparent
+                                  : (i <= currentIndex
+                                      ? AppColors.orange
+                                      : scheme.outlineVariant.withValues(alpha: 0.45)),
+                            ),
+                          ),
+                          AnimatedContainer(
+                            duration: disableAnimations ? Duration.zero : AppDurations.fast,
+                            width: i == currentIndex ? 22 : 14,
+                            height: i == currentIndex ? 22 : 14,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i <= currentIndex
+                                  ? AppColors.orange
+                                  : scheme.surfaceContainerHighest,
+                              border: Border.all(
+                                color: i <= currentIndex
+                                    ? AppColors.orangeDark
+                                    : scheme.outlineVariant,
+                                width: i == currentIndex ? 2 : 1,
+                              ),
+                              boxShadow: i == currentIndex && !disableAnimations
+                                  ? [
+                                      BoxShadow(
+                                        color: AppColors.orange.withValues(alpha: 0.45),
+                                        blurRadius: 10,
+                                        spreadRadius: 2,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                          ),
+                          Expanded(
+                            child: Container(
+                              height: 2,
+                              color: i == _levels.length - 1
+                                  ? Colors.transparent
+                                  : (i < currentIndex
+                                      ? AppColors.orange
+                                      : scheme.outlineVariant.withValues(alpha: 0.45)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        _levels[i],
+                        textAlign: TextAlign.center,
+                        style: AppTypography.cardMicro.copyWith(
+                          color: i == currentIndex
+                              ? AppColors.orangeDark
+                              : scheme.onSurfaceVariant,
+                          fontWeight: i == currentIndex ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('Active Rescue Day', maxLines: 1, style: text.labelSmall),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAchievementsCarousel(
+    BuildContext context,
+    List<Achievement> achievements,
+  ) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (int i = 0; i < achievements.length; i++) ...[
+              SizedBox(
+                width: 172,
+                child: _buildAchievementCarouselCard(context, achievements[i]),
+              ),
+              if (i < achievements.length - 1) const SizedBox(width: AppSpacing.md),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAchievementCarouselCard(BuildContext context, Achievement a) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = theme.textTheme;
+    final hint = _hintOf(a);
+    final ratio = _progressRatio(a);
+
+    return Semantics(
+      button: true,
+      label: '${a.title}. ${a.isUnlocked ? 'Unlocked' : hint}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _showAchievementDetails(context, a),
+        child: AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          IconBadge(
+                            icon: _achievementIcon(a.id),
+                            size: 36,
+                            iconSize: 18,
+                            color: a.isUnlocked
+                                ? AppColors.orange
+                                : scheme.onSurfaceVariant,
+                          ),
+                          if (!a.isUnlocked)
+                            Positioned(
+                              right: -3,
+                              bottom: -3,
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: scheme.surface,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: context.tokens.hairline),
+                                ),
+                                child: Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 11,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (a.isUnlocked)
+                        const Icon(Icons.check_circle_rounded, color: AppColors.low, size: 18),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    a.title,
+                    maxLines: 2,
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: a.isUnlocked ? scheme.onSurface : scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+                  const SizedBox(height: AppSpacing.md),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 5,
+                      backgroundColor: scheme.outlineVariant.withValues(alpha: 0.3),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        a.isUnlocked ? AppColors.low : scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text('No Activity', maxLines: 1, style: text.labelSmall),
+                  const SizedBox(height: 4),
+                  Text(
+                    a.isUnlocked ? 'Unlocked' : (hint.isEmpty ? 'Locked' : hint),
+                    style: AppTypography.cardMicro.copyWith(
+                      color: a.isUnlocked ? AppColors.low : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1143,17 +1464,16 @@ class _InsightsPageState extends State<InsightsPage> {
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
               children: [
-                Text(item.emoji, style: AppTypography.mediumEmoji),
+                IngredientVisual(name: item.name, size: 36),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   flex: 3,
                   child: Text(
                     item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   flex: 3,
                   child: ClipRRect(
@@ -1192,7 +1512,7 @@ class _InsightsPageState extends State<InsightsPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.emoji, style: AppTypography.watchEmoji),
+                IngredientVisual(name: item.name, size: 36),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
@@ -1215,7 +1535,7 @@ class _InsightsPageState extends State<InsightsPage> {
                       if (item.tip != null) ...[
                         const SizedBox(height: 2),
                         Text(
-                          '💡 ${item.tip}',
+                          item.tip!,
                           style: text.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontStyle: FontStyle.italic,
@@ -1233,8 +1553,6 @@ class _InsightsPageState extends State<InsightsPage> {
     );
   }
 
-  // ───────────────────────── ACHIEVEMENTS (2 only) ─────────────────────────
-
   /// progressHint looks like "2 of 5". Returns 0..1 (1 when unlocked).
   double _progressRatio(Achievement a) {
     if (a.isUnlocked) return 1;
@@ -1245,116 +1563,23 @@ class _InsightsPageState extends State<InsightsPage> {
     return total == 0 ? 0 : (done / total).clamp(0.0, 1.0);
   }
 
-  // toString() works whether progressHint is nullable or not.
   String _hintOf(Achievement a) {
     final raw = a.progressHint.toString();
     return raw == 'null' ? '' : raw;
   }
 
-  /// Shows the in-progress goals closest to completion first, then unlocked ones.
-  List<Achievement> _pickAchievements(List<Achievement> all) {
-    final inProgress = all.where((a) => !a.isUnlocked).toList()
-      ..sort((a, b) => _progressRatio(b).compareTo(_progressRatio(a)));
-    final unlocked = all.where((a) => a.isUnlocked).toList();
-    return [...inProgress, ...unlocked].take(_maxAchievements).toList();
-  }
-
-  Widget _buildAchievementTile(BuildContext context, Achievement a) {
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
-    final hint = _hintOf(a);
-    final ratio = _progressRatio(a);
-
-    return Semantics(
-      button: true,
-      label: '${a.title}. ${a.isUnlocked ? 'Unlocked' : hint}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _showAchievementDetails(context, a),
-        child: AppCard(
-          padding: const EdgeInsets.all(AppSpacing.cardPadding),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconBadge(
-                icon: _achievementIcon(a.id),
-                color: a.isUnlocked
-                    ? AppColors.orange
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      a.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      a.description,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (!a.isUnlocked && hint.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                              child: LinearProgressIndicator(
-                                value: ratio,
-                                minHeight: 6,
-                                backgroundColor: theme.colorScheme.outlineVariant
-                                    .withValues(alpha: 0.3),
-                                valueColor: const AlwaysStoppedAnimation<Color>(
-                                  AppColors.orange,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            hint,
-                            style: text.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (a.isUnlocked) ...[
-                const SizedBox(width: AppSpacing.sm),
-                const Icon(Icons.check_circle_rounded, color: AppColors.low, size: 22),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ───────────────────────── SAVINGS NOTE (compact) ─────────────────────────
-
-  Widget _buildSavingsEstimateCard(BuildContext context) {
+  Widget _buildMoneySavedAndShareCard(
+    BuildContext context,
+    InsightsSummary summary,
+    String currency,
+  ) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -1375,7 +1600,10 @@ class _InsightsPageState extends State<InsightsPage> {
                 onPressed: () {
                   context.read<NavigationCubit>().select(NavTab.profile);
                 },
-                child: const Text('Adjust', maxLines: 1),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Adjust', maxLines: 1),
+                ),
               ),
             ],
           ),
@@ -1385,6 +1613,14 @@ class _InsightsPageState extends State<InsightsPage> {
             style: AppTypography.insightsBody.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            label: 'Share impact card',
+            icon: Icons.share_rounded,
+            variant: AppButtonVariant.tonal,
+            expand: true,
+            onPressed: () => _showShareModal(context, summary, currency),
           ),
         ],
       ),
@@ -1405,123 +1641,135 @@ class _InsightsPageState extends State<InsightsPage> {
   }
 }
 
-// ───────────────────────── STATS STRIP (one row, no overflow) ─────────────────────────
-
-class _StatData {
-  const _StatData({
-    required this.icon,
-    required this.value,
-    required this.label,
+class _AnimatedIntCount extends StatelessWidget {
+  const _AnimatedIntCount({
+    required this.target,
+    required this.style,
+    required this.color,
+    this.prefix = '',
+    this.suffix = '',
   });
 
-  final IconData icon;
-  final String value;
-  final String label;
-}
-
-/// Four stats in a single row. Falls back to a 2x2 layout when the screen is
-/// very narrow or the system text size is large, so nothing ever overflows.
-class _StatsStrip extends StatelessWidget {
-  const _StatsStrip({required this.items});
-
-  final List<_StatData> items;
+  final int target;
+  final TextStyle style;
+  final Color color;
+  final String prefix;
+  final String suffix;
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
-    final divider =
-        Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      return Text('$prefix$target$suffix', style: style.copyWith(color: color), maxLines: 1);
+    }
 
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stacked =
-              textScale > 1.15 || constraints.maxWidth / items.length < 72;
-
-          if (!stacked) {
-            return _line(items, divider);
-          }
-
-          final half = (items.length / 2).ceil();
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _line(items.sublist(0, half), divider),
-              Divider(height: AppSpacing.md, color: divider),
-              _line(items.sublist(half), divider),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _line(List<_StatData> row, Color divider) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < row.length; i++) ...[
-            if (i > 0) VerticalDivider(width: 1, thickness: 1, color: divider),
-            Expanded(child: _StatCell(data: row[i])),
-          ],
-        ],
-      ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: target.toDouble()),
+      duration: AppDurations.slow,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) {
+        return Text(
+          '$prefix${value.round()}$suffix',
+          maxLines: 1,
+          style: style.copyWith(color: color),
+        );
+      },
     );
   }
 }
 
-class _StatCell extends StatelessWidget {
-  const _StatCell({required this.data});
+class _BentoStatData {
+  const _BentoStatData({
+    required this.icon,
+    required this.tint,
+    required this.intValue,
+    required this.label,
+    this.prefix = '',
+  });
 
-  final _StatData data;
+  final IconData icon;
+  final Color tint;
+  final int intValue;
+  final String label;
+  final String prefix;
+}
+
+class _BentoStatsGrid extends StatelessWidget {
+  const _BentoStatsGrid({required this.items});
+
+  final List<_BentoStatData> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: _BentoStatTile(data: items[0])),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: _BentoStatTile(data: items[1])),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(child: _BentoStatTile(data: items[2])),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: _BentoStatTile(data: items[3])),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BentoStatTile extends StatelessWidget {
+  const _BentoStatTile({required this.data});
+
+  final _BentoStatData data;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final text = theme.textTheme;
 
     return Semantics(
       container: true,
-      label: '${data.label}: ${data.value}',
+      label: '${data.label}: ${data.prefix}${data.intValue}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
-          vertical: AppSpacing.xs,
-        ),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconBadge(
-              icon: data.icon,
-              isPremium: true,
-              size: 36,
-              iconSize: 18,
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: data.tint.withValues(alpha: 0.14),
+              ),
+              child: Icon(data.icon, size: 18, color: data.tint),
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.sm),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                data.value,
-                maxLines: 1,
-                style: AppTypography.bigNumber.copyWith(
-                  color: theme.colorScheme.onSurface,
-                ),
+              alignment: Alignment.centerLeft,
+              child: _AnimatedIntCount(
+                target: data.intValue,
+                prefix: data.prefix,
+                style: AppTypography.bigNumber,
+                color: scheme.onSurface,
               ),
             ),
             const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                data.label,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                style: text.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            Text(
+              data.label,
+              maxLines: 1,
+              style: text.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -1530,8 +1778,6 @@ class _StatCell extends StatelessWidget {
     );
   }
 }
-
-// ───────────────────────── WEEKLY ACTIVITY (collapsible) ─────────────────────────
 
 class _WeeklyActivityCard extends StatefulWidget {
   const _WeeklyActivityCard({
@@ -1575,10 +1821,7 @@ class _WeeklyActivityCardState extends State<_WeeklyActivityCard> {
                         children: [
                           Text(
                             'Weekly activity',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                            style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           Text(
                             '$rescued rescued this week · ${_expanded ? 'hide' : 'view'} chart',

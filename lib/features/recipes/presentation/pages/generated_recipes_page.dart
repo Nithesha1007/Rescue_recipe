@@ -109,69 +109,117 @@ class _GeneratedRecipesPageState extends State<GeneratedRecipesPage> {
                   difficulty: widget.difficulty,
                 ),
 
-                // ── Recipe list ─────────────────────────────────
+                // ── Recipe list (1 col < 600dp, 2 col >= 600dp, 14dp gap) ──
                 Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.sm,
-                      AppSpacing.lg,
-                      AppSpacing.lg,
-                    ),
-                    itemCount: widget.recipes.length + 1, // +1 for bottom pad
-                    itemBuilder: (context, index) {
-                      if (index == widget.recipes.length) {
-                        // Bottom safe-area padding
-                        return SizedBox(
-                          height: MediaQuery.paddingOf(context).bottom + 24,
-                        );
-                      }
-                      final r = widget.recipes[index];
-                      final isSaved =
-                          sl.isRegistered<SavedRecipeRepository>()
-                              ? sl<SavedRecipeRepository>().isSaved(r.recipe.id)
-                              : false;
-
-                      return Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: AppSpacing.lg),
-                        child: RescueRecipeCard(
-                          ranked: r,
-                          photoUrl: _photoUrls[r.recipe.id],
-                          photoCredit: _photoCredits[r.recipe.id],
-                          badgeLabel: index == 0 ? 'Best match' : null,
-                          badgeIcon: index == 0
-                              ? Icons.star_rounded
-                              : Icons.bolt_rounded,
-                          isSaved: isSaved,
-                          onBookmarkTap: () {
-                            if (sl.isRegistered<RescueSuggestionsCubit>()) {
-                              sl<RescueSuggestionsCubit>()
-                                  .toggleSaveRecipe(r.recipe);
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final twoCols = constraints.maxWidth >= 600;
+                            Widget buildCard(RankedRecipe r, int index) {
+                              final isSaved = sl.isRegistered<SavedRecipeRepository>()
+                                  ? sl<SavedRecipeRepository>().isSaved(r.recipe.id)
+                                  : false;
+                              return RescueRecipeCard(
+                                ranked: r,
+                                photoUrl: _photoUrls[r.recipe.id],
+                                photoCredit: _photoCredits[r.recipe.id],
+                                badgeLabel: index == 0 ? 'Best match' : null,
+                                badgeIcon: index == 0
+                                    ? Icons.star_rounded
+                                    : Icons.bolt_rounded,
+                                isSaved: isSaved,
+                                onBookmarkTap: () {
+                                  if (sl.isRegistered<RescueSuggestionsCubit>()) {
+                                    sl<RescueSuggestionsCubit>()
+                                        .toggleSaveRecipe(r.recipe);
+                                  }
+                                  setState(() {});
+                                },
+                                onView: () {
+                                  HapticFeedback.lightImpact();
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          RecipeDetailPage(rankedRecipe: r),
+                                    ),
+                                  );
+                                },
+                                onStartCooking: () {
+                                  HapticFeedback.mediumImpact();
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          RecipeDetailPage(rankedRecipe: r),
+                                    ),
+                                  );
+                                },
+                              );
                             }
-                            setState(() {});
-                          },
-                          onView: () {
-                            HapticFeedback.lightImpact();
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    RecipeDetailPage(rankedRecipe: r),
+
+                            return SingleChildScrollView(
+                              padding: EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                AppSpacing.sm,
+                                AppSpacing.lg,
+                                MediaQuery.paddingOf(context).bottom + 24,
                               ),
-                            );
-                          },
-                          onStartCooking: () {
-                            HapticFeedback.mediumImpact();
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    RecipeDetailPage(rankedRecipe: r),
-                              ),
+                              child: twoCols
+                                  ? Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (int i = 0; i < widget.recipes.length; i += 2) ...[
+                                          Row(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Expanded(child: buildCard(widget.recipes[i], i)),
+                                              const SizedBox(width: 14),
+                                              Expanded(
+                                                child: i + 1 < widget.recipes.length
+                                                    ? buildCard(widget.recipes[i + 1], i + 1)
+                                                    : const SizedBox.shrink(),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 14),
+                                        ],
+                                      ],
+                                    )
+                                  : Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (int i = 0; i < widget.recipes.length; i++) ...[
+                                          buildCard(widget.recipes[i], i),
+                                          const SizedBox(height: 14),
+                                        ],
+                                      ],
+                                    ),
                             );
                           },
                         ),
-                      );
-                    },
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 14,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Theme.of(context).colorScheme.surface,
+                                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

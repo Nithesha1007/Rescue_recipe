@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../../core/domain/ingredient_emoji.dart';
+
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/recipe.dart';
 
-/// Premium cuisine-tinted DishArt placeholder for recipes without a verified photo.
+/// Clean illustrated placeholder shown when no recipe photo is available.
+/// Displays a dish icon and the dish name without emojis or plant/raw item photos.
 class DishArt extends StatelessWidget {
   final Recipe recipe;
   final double height;
@@ -17,89 +18,87 @@ class DishArt extends StatelessWidget {
     this.height = 140,
     this.width,
     this.borderRadius,
-    this.showIllustrationTag = true,
+    this.showIllustrationTag = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final emoji = _getMainEmoji(recipe);
-    final tint = _cuisineTint(recipe.cuisine);
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return ClipRRect(
-      borderRadius: borderRadius ?? BorderRadius.circular(AppRadius.lg),
+      borderRadius: widgetRadius(borderRadius),
       child: Container(
         height: height,
         width: width ?? double.infinity,
         decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.center,
-            radius: 0.95,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
             colors: [
-              tint.withValues(alpha: 0.25),
-              scheme.surfaceContainerHigh,
+              scheme.surfaceContainerLow,
+              AppColors.orange.withValues(alpha: 0.10),
             ],
           ),
         ),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Positioned(
-              top: 22,
-              left: 28,
-              child: _ArtDot(size: 14, color: tint.withValues(alpha: 0.16)),
-            ),
-            Positioned(
-              top: 38,
-              right: 34,
-              child: _ArtDot(size: 10, color: tint.withValues(alpha: 0.18)),
-            ),
-            Positioned(
-              bottom: 30,
-              left: 52,
-              child: _ArtDot(size: 8, color: tint.withValues(alpha: 0.14)),
-            ),
-            Positioned(
-              bottom: 24,
-              right: 44,
-              child: _ArtDot(size: 16, color: tint.withValues(alpha: 0.14)),
-            ),
-            Center(
-              child: Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: scheme.surface.withValues(alpha: 0.80),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    emoji,
-                    style: AppTypography.heroEmoji,
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.orange.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.restaurant_menu_rounded,
+                      size: 26,
+                      color: AppColors.orangeDark,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    recipe.title,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontFamily: AppTypography.headingFont,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
               ),
             ),
             if (showIllustrationTag)
               Positioned(
-                right: AppSpacing.md,
-                top: AppSpacing.md,
+                bottom: AppSpacing.xs,
+                left: AppSpacing.xs,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.sm,
-                    vertical: 3,
+                    vertical: 2,
                   ),
                   decoration: BoxDecoration(
                     color: scheme.surface.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: context.tokens.hairline),
                   ),
                   child: Text(
-                    'Illustration',
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                    'No photo',
+                    style: AppTypography.cardMicro.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -109,60 +108,6 @@ class DishArt extends StatelessWidget {
     );
   }
 
-  Color _cuisineTint(String? cuisine) {
-    final c = cuisine?.toLowerCase() ?? '';
-    if (c.contains('south')) return AppColors.amber;
-    if (c.contains('north')) return AppColors.orangeDark;
-    if (c.contains('chinese')) return AppColors.orange;
-    if (c.contains('continental')) return AppColors.low;
-    return AppColors.orange;
-  }
-
-  String _getMainEmoji(Recipe recipe) {
-    final title = recipe.title.toLowerCase();
-    if (title.contains('curry') || title.contains('dal') || title.contains('sambar') || title.contains('rasam')) {
-      return '🍛';
-    }
-    if (title.contains('soup') || title.contains('stew') || title.contains('broth')) {
-      return '🍲';
-    }
-    if (title.contains('fry') || title.contains('scramble') || title.contains('omlet') || title.contains('egg')) {
-      return '🍳';
-    }
-    if (title.contains('rice') || title.contains('biryani') || title.contains('pulao') || title.contains('upma')) {
-      return '🍚';
-    }
-    if (title.contains('salad') || title.contains('bowl')) {
-      return '🥗';
-    }
-    if (title.contains('pasta') || title.contains('noodle')) {
-      return '🍝';
-    }
-    if (title.contains('sandwich') || title.contains('toast')) {
-      return '🥪';
-    }
-    for (final ing in recipe.ingredients) {
-      if (ing.isPantryStaple) continue;
-      final e = IngredientEmoji.forIngredient(ing.name);
-      if (e != IngredientEmoji.fallback) {
-        return e;
-      }
-    }
-    return '🥘';
-  }
-}
-
-class _ArtDot extends StatelessWidget {
-  const _ArtDot({required this.size, required this.color});
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
+  BorderRadius widgetRadius(BorderRadius? r) =>
+      r ?? BorderRadius.circular(AppRadius.lg);
 }

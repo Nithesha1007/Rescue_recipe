@@ -118,7 +118,7 @@ class IngredientCatalog {
   /// All unique canonical ingredients grouped by category for browse grid.
   static List<String> getIngredientsForCategory(IngredientCategory category) {
     return _meta.entries
-        .where((e) => e.value.category == category)
+        .where((e) => e.value.category == category && e.key != 'capsicum')
         .map((e) => e.key)
         .toList();
   }

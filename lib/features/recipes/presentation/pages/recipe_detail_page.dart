@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:rescue_recipe/features/recipes/presentation/widgets/recipe_photos.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
@@ -11,6 +12,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../cooking/presentation/pages/cooking_page.dart';
 import '../../../cooking/presentation/widgets/language_chip_switcher.dart';
+import '../../../ingredients/presentation/widgets/ingredient_visual.dart';
 import '../../../settings/domain/entities/user_preferences.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../../shopping/presentation/cubit/shopping_cubit.dart';
@@ -42,6 +44,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
   late Recipe _currentRecipe;
   String? _photoUrl;
   String? _photoCredit;
+  String? _photographerUrl;
   bool _isSaved = false;
   GuideLanguage _selectedLanguage = GuideLanguage.english;
   bool _isTranslating = false;
@@ -94,12 +97,57 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
   }
 
   Future<void> _resolveImage() async {
-    final photo = await RecipePhotoLoader.load(widget.rankedRecipe.recipe);
+    final allowAi = sl.isRegistered<SettingsCubit>()
+        ? sl<SettingsCubit>().state.preferences.allowAiIllustration
+        : true;
+    final photo = await RecipePhotoLoader.load(
+      widget.rankedRecipe.recipe,
+      allowAiIllustration: allowAi,
+    );
     if (!mounted || photo == null) return;
     setState(() {
       _photoUrl = photo.url;
       _photoCredit = photo.credit;
+      _photographerUrl = photo.photographerUrl;
     });
+  }
+
+  Future<void> _changePhoto() async {
+    final allowAi = sl.isRegistered<SettingsCubit>()
+        ? sl<SettingsCubit>().state.preferences.allowAiIllustration
+        : true;
+    final next = await RecipePhotoLoader.cyclePhoto(
+      _currentRecipe,
+      allowAiIllustration: allowAi,
+    );
+    if (!mounted) return;
+    setState(() {
+      _photoUrl = next?.url;
+      _photoCredit = next?.credit;
+      _photographerUrl = next?.photographerUrl;
+    });
+  }
+
+  Future<void> _reportWrongPhoto() async {
+    final badUrl = _photoUrl;
+    if (badUrl == null || badUrl.isEmpty) return;
+    final allowAi = sl.isRegistered<SettingsCubit>()
+        ? sl<SettingsCubit>().state.preferences.allowAiIllustration
+        : true;
+    final next = await RecipePhotoLoader.reportWrongPhoto(
+      _currentRecipe,
+      badUrl,
+      allowAiIllustration: allowAi,
+    );
+    if (!mounted) return;
+    setState(() {
+      _photoUrl = next?.url;
+      _photoCredit = next?.credit;
+      _photographerUrl = next?.photographerUrl;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Updated recipe photo.')),
+    );
   }
 
   void _onServingsChanged(int newServings) {
@@ -177,6 +225,30 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                   tooltip: _isSaved ? 'Remove from saved' : 'Save recipe',
                   onPressed: _toggleBookmark,
                 ),
+                PopupMenuButton<String>(
+                  icon: const CircleAvatar(
+                    backgroundColor: AppColors.black45,
+                    child: Icon(Icons.more_vert_rounded, color: AppColors.white, size: 20),
+                  ),
+                  onSelected: (value) {
+                    if (value == 'change_photo') {
+                      _changePhoto();
+                    } else if (value == 'report_photo') {
+                      _reportWrongPhoto();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'change_photo',
+                      child: Text('Change photo'),
+                    ),
+                    if (_photoUrl != null && _photoUrl!.isNotEmpty)
+                      const PopupMenuItem(
+                        value: 'report_photo',
+                        child: Text('Report wrong photo'),
+                      ),
+                  ],
+                ),
               ],
               flexibleSpace: FlexibleSpaceBar(
                 titlePadding: const EdgeInsetsDirectional.only(start: 64, end: 64, bottom: 14),
@@ -201,6 +273,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                       photoUrl: _photoUrl,
                       borderRadius: BorderRadius.zero,
                       showCreditBadge: false,
+                      showIllustrationTag: true,
+                      fillParent: true,
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -215,24 +289,6 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                         ),
                       ),
                     ),
-                    if (_photoCredit != null)
-                      Positioned(
-                        bottom: 6,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.black45,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            _photoCredit!,
-                            style: AppTypography.cardMicro.copyWith(
-                              color: AppColors.white.withValues(alpha: 0.85),
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -243,6 +299,28 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with SingleTickerPr
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_photoCredit != null) ...[
+                      GestureDetector(
+                        onTap: _photographerUrl != null &&
+                                _photographerUrl!.isNotEmpty
+                            ? () => launchUrl(
+                                  Uri.parse(_photographerUrl!),
+                                  mode: LaunchMode.externalApplication,
+                                )
+                            : null,
+                        child: Text(
+                          _photoCredit!,
+                          style: AppTypography.cardFine.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            decoration: _photographerUrl != null &&
+                                    _photographerUrl!.isNotEmpty
+                                ? TextDecoration.underline
+                                : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
                     Text(
                       _currentRecipe.title,
                       style: text.headlineSmall?.copyWith(
@@ -1015,17 +1093,17 @@ class _IngredientRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
 
-    final (IconData icon, Color color, String statusLabel) = () {
+    final (Color color, String statusLabel) = () {
       if (isMissing) {
-        return (Icons.warning_amber_rounded, AppColors.critical, 'Missing');
+        return (AppColors.critical, 'Missing');
       }
       if (isNeedMore) {
-        return (Icons.add_shopping_cart_rounded, AppColors.orange, 'Need more');
+        return (AppColors.orange, 'Need more');
       }
       if (ingredient.isPantryStaple) {
-        return (Icons.inventory_2_outlined, scheme.onSurfaceVariant, 'Pantry');
+        return (scheme.onSurfaceVariant, 'Pantry');
       }
-      return (Icons.check_circle_outline, AppColors.low, 'In stock');
+      return (AppColors.low, 'In stock');
     }();
 
     final qty = _qtyText(ingredient);
@@ -1034,15 +1112,7 @@ class _IngredientRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
+          IngredientVisual(name: ingredient.name, size: 36),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(

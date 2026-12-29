@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rescue_recipe/core/constants/app_strings.dart';
 import 'package:rescue_recipe/core/theme/app_theme.dart';
+import 'package:rescue_recipe/core/widgets/expiry_disclaimer.dart';
 import 'package:rescue_recipe/features/ingredients/domain/entities/ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredient.dart';
 import 'package:rescue_recipe/features/ingredients/domain/usecases/add_ingredients.dart';
@@ -106,7 +106,7 @@ void main() {
     await tester.tap(filterBtn);
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.expiryDisclaimer), findsOneWidget);
+    expect(find.byType(ExpiryDisclaimer), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -235,5 +235,184 @@ void main() {
     expect(find.text('Tomorrow (1) • Needs cooking tomorrow'), findsOneWidget);
     expect(find.text('No date (1) • Shelf life unspecified'), findsOneWidget);
     expect(find.text('Set date'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Phase 3: No-date items show Add expiry dates prompt, one Add date chip, and Search kitchen items hint',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '1',
+        name: 'carrot',
+        quantity: 2,
+        unit: 'pcs',
+        storage: StorageLocation.fridge,
+        addedAt: now,
+      ),
+    );
+
+    await tester.pumpWidget(buildKitchenApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add expiry dates to see what to use first'), findsOneWidget);
+    expect(find.text('All items are in healthy freshness windows'), findsNothing);
+    expect(find.text('Add date'), findsOneWidget);
+    expect(find.text('No date'), findsNothing);
+    expect(find.text('Search kitchen items'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('W4: status wording for 3+ days and 2 items needing action today',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '1',
+        name: 'carrot',
+        quantity: 2,
+        unit: 'pcs',
+        storage: StorageLocation.fridge,
+        expiryDate: today.add(const Duration(days: 5)),
+        addedAt: today,
+      ),
+    );
+
+    await tester.pumpWidget(buildKitchenApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nothing expires in the next 3 days'), findsOneWidget);
+    expect(find.textContaining('freshness'), findsNothing);
+    expect(find.textContaining('healthy'), findsNothing);
+
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '2',
+        name: 'tomato',
+        quantity: 1,
+        unit: 'pcs',
+        storage: StorageLocation.fridge,
+        expiryDate: today,
+        addedAt: today,
+      ),
+    );
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '3',
+        name: 'spinach',
+        quantity: 1,
+        unit: 'bunch',
+        storage: StorageLocation.fridge,
+        expiryDate: today,
+        addedAt: today,
+      ),
+    );
+
+    await inventoryCubit.loadIngredients();
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 items need action today'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('W4: all 4 zone pills visible without overflow at 320dp and 2.0 scale',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final now = DateTime.now();
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '1',
+        name: 'milk',
+        quantity: 1,
+        unit: 'l',
+        storage: StorageLocation.fridge,
+        addedAt: now,
+      ),
+    );
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '2',
+        name: 'peas',
+        quantity: 1,
+        unit: 'pack',
+        storage: StorageLocation.freezer,
+        addedAt: now,
+      ),
+    );
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '3',
+        name: 'rice',
+        quantity: 1,
+        unit: 'kg',
+        storage: StorageLocation.pantry,
+        addedAt: now,
+      ),
+    );
+
+    await tester.pumpWidget(buildKitchenApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('All (3)'), findsOneWidget);
+    expect(find.text('Fridge (1)'), findsOneWidget);
+    expect(find.text('Freezer (1)'), findsOneWidget);
+    expect(find.text('Pantry (1)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('W4: bulk date sheet sets expiry dates for no-date items',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await fakeRepo.addIngredient(
+      Ingredient(
+        id: '1',
+        name: 'onion',
+        quantity: 3,
+        unit: 'pcs',
+        storage: StorageLocation.pantry,
+        addedAt: today,
+      ),
+    );
+
+    await tester.pumpWidget(buildKitchenApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 item has no expiry date'), findsOneWidget);
+    await tester.tap(find.text('Set dates'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set expiry dates'), findsOneWidget);
+    await tester.tap(find.text('Tomorrow'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Apply (1)'));
+    await tester.pumpAndSettle();
+
+    final updated = await fakeRepo.getActiveIngredients();
+    expect(
+      updated.getOrElse((_) => []).first.expiryDate,
+      today.add(const Duration(days: 1)),
+    );
+    expect(find.text('1 item has no expiry date'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

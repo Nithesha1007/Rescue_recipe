@@ -12,11 +12,13 @@ import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../../core/widgets/loading_skeleton.dart';
 import '../../../../core/widgets/responsive_builder.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/staggered_entry.dart';
 import '../../../../core/widgets/voice_orb.dart';
 import '../../../ingredients/domain/entities/ingredient.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../ingredients/presentation/cubit/inventory_state.dart';
 import '../../../ingredients/presentation/widgets/ingredient_form_sheet.dart';
+import '../../../ingredients/presentation/widgets/ingredient_visual.dart';
 import '../../../recipes/data/datasources/offline_recipe_source.dart';
 import '../../../recipes/domain/entities/diet_tag.dart';
 import '../../../recipes/domain/entities/ranked_recipe.dart';
@@ -135,45 +137,62 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
             ),
           ),
         const SizedBox(height: 4),
-        Row(
-          children: availableOptions.map((opt) {
-            final isSelected = voiceLang == opt.$1;
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: ChoiceChip(
-                  avatar: Icon(
-                    isSelected ? Icons.check_rounded : Icons.mic_rounded,
-                    size: 16,
-                    color: isSelected ? AppColors.white : AppColors.inkSoft,
-                  ),
-                  label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      opt.$2,
-                      style: AppTypography.chipLabel.copyWith(
-                        color: isSelected ? AppColors.white : AppColors.ink,
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
+                .withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(color: context.tokens.hairline),
+          ),
+          child: Row(
+            children: availableOptions.map((opt) {
+              final isSelected = voiceLang == opt.$1;
+              return Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  onTap: () {
+                    context.read<SettingsCubit>().updateVoiceInputLanguage(opt.$1);
+                    setState(() => _currentLocale = opt.$3);
+                    bloc.add(StartListening(
+                      localeId: opt.$3,
+                      isAutoMode: false,
+                    ));
+                  },
+                  child: AnimatedContainer(
+                    duration: AppDurations.fast,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                      horizontal: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.orange : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          opt.$2,
+                          maxLines: 1,
+                          style: AppTypography.chipLabel.copyWith(
+                            color: isSelected
+                                ? AppColors.white
+                                : Theme.of(context).colorScheme.onSurface,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
                       ),
-                      maxLines: 1,
                     ),
                   ),
-                  selected: isSelected,
-                  selectedColor: AppColors.orange,
-                  showCheckmark: false,
-                  onSelected: (val) {
-                    if (val) {
-                      context.read<SettingsCubit>().updateVoiceInputLanguage(opt.$1);
-                      setState(() => _currentLocale = opt.$3);
-                      bloc.add(StartListening(
-                        localeId: opt.$3,
-                        isAutoMode: false,
-                      ));
-                    }
-                  },
                 ),
-              ),
-            );
-          }).toList(),
+              );
+            }).toList(),
+          ),
         ),
       ],
     );
@@ -445,9 +464,16 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
 
     if (state is VoiceInputExtracting || state is VoiceInputSaving) {
       return SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: AppSpacing.md),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            const VoiceOrb(
+              state: VoiceOrbState.processing,
+              size: 160,
+              semanticLabel: 'Voice orb processing ingredients',
+            ),
+            const SizedBox(height: AppSpacing.md),
             SectionHeader(
               title: state is VoiceInputExtracting
                   ? 'Extracting ingredients...'
@@ -508,11 +534,28 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
     );
   }
 
+  static const List<String> _exampleChips = [
+    '3 tomatoes',
+    '2 onions',
+    '1 bunch spinach',
+    'Expiring tomorrow',
+  ];
+
+  void _appendExample(String phrase) {
+    final current = _transcriptController.text.trim();
+    final updated = current.isEmpty ? phrase : '$current, $phrase';
+    _transcriptController.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: updated.length),
+    );
+    context.read<VoiceInputBloc>().add(TranscriptChanged(updated));
+  }
+
   Widget _buildVoiceInputView(BuildContext context, VoiceInputState state) {
     final bool isListening = state is VoiceInputListening;
-    final double soundLevel = isListening ? (state).soundLevel : 0.0;
+    final double soundLevel = isListening ? state.soundLevel : 0.0;
     final String liveTranscript =
-        isListening ? (state).transcript : _transcriptController.text;
+        isListening ? state.transcript : _transcriptController.text;
     final bool hasTranscript = _transcriptController.text.trim().isNotEmpty ||
         (state is VoiceInputEditing && state.transcript.trim().isNotEmpty);
 
@@ -521,6 +564,7 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           VoiceOrb(
+            state: isListening ? VoiceOrbState.listening : VoiceOrbState.idle,
             active: isListening,
             level: soundLevel,
             semanticLabel: isListening
@@ -537,8 +581,7 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          // Action button (Listen / Stop)
+          const SizedBox(height: AppSpacing.md),
           if (!isListening)
             AppButton(
               label: 'Start speaking',
@@ -569,73 +612,115 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
                 context.read<VoiceInputBloc>().add(const StopListening());
               },
             ),
-          const SizedBox(height: AppSpacing.xl),
-          AppCard(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      isListening ? Icons.record_voice_over : Icons.edit_note,
-                      size: AppSizes.iconSm,
-                      color: context.colors.secondary,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        isListening ? 'Live transcript' : 'Transcript (editable)',
-                        style: context.text.labelLarge?.copyWith(
-                          color: context.colors.secondary,
+          const SizedBox(height: AppSpacing.lg),
+
+          // Transcript card with 20px side margins, readable line height,
+          // live words, and separate example ingredient chips
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: AppCard(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        isListening ? Icons.record_voice_over : Icons.edit_note,
+                        size: AppSizes.iconSm,
+                        color: context.colors.secondary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          isListening ? 'Live transcript' : 'Transcript (editable)',
+                          style: context.text.labelLarge?.copyWith(
+                            color: context.colors.secondary,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (isListening)
-                  Text(
-                    liveTranscript.isEmpty
-                        ? 'Speak your ingredients (e.g. "three tomatoes, two onions, and spinach expiring tomorrow")...'
-                        : liveTranscript,
-                    style: context.text.bodyLarge?.copyWith(
-                      color: liveTranscript.isEmpty
-                          ? context.colors.onSurfaceVariant
-                          : context.colors.onSurface,
-                    ),
-                  )
-                else
-                  TextFormField(
-                    controller: _transcriptController,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      hintText:
-                          'Type or edit your ingredients here (e.g. "three tomatoes, two onions, spinach")...',
-                    ),
-                    onChanged: (text) {
-                      context
-                          .read<VoiceInputBloc>()
-                          .add(TranscriptChanged(text));
-                    },
+                    ],
                   ),
-              ],
+                  const SizedBox(height: AppSpacing.md),
+                  if (isListening)
+                    AnimatedSize(
+                      duration: AppDurations.fast,
+                      alignment: Alignment.topLeft,
+                      child: Text(
+                        liveTranscript.isEmpty
+                            ? 'Listening for ingredients...'
+                            : liveTranscript,
+                        style: context.text.bodyLarge?.copyWith(
+                          height: 1.5,
+                          color: liveTranscript.isEmpty
+                              ? context.colors.onSurfaceVariant
+                              : context.colors.onSurface,
+                        ),
+                      ),
+                    )
+                  else
+                    TextFormField(
+                      controller: _transcriptController,
+                      maxLines: 4,
+                      style: context.text.bodyLarge?.copyWith(height: 1.5),
+                      decoration: const InputDecoration(
+                        hintText: 'Speak or type ingredients...',
+                      ),
+                      onChanged: (text) {
+                        context
+                            .read<VoiceInputBloc>()
+                            .add(TranscriptChanged(text));
+                      },
+                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Try saying:',
+                    style: context.text.labelSmall?.copyWith(
+                      color: context.colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: _exampleChips.map((phrase) {
+                      return ActionChip(
+                        label: Text(phrase),
+                        labelStyle: context.text.labelSmall,
+                        side: BorderSide(color: context.tokens.hairline),
+                        onPressed: isListening ? null : () => _appendExample(phrase),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.lg),
           if (!isListening && hasTranscript)
-            AppButton(
-              label: 'Find ingredients',
-              icon: Icons.auto_awesome,
-              variant: AppButtonVariant.filled,
-              expand: true,
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                context.read<VoiceInputBloc>().add(const SubmitTranscript());
-              },
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: AppButton(
+                label: 'Find ingredients',
+                icon: Icons.auto_awesome,
+                variant: AppButtonVariant.filled,
+                expand: true,
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  context.read<VoiceInputBloc>().add(const SubmitTranscript());
+                },
+              ),
             ),
-          const SizedBox(height: AppSpacing.xl),
-          const ExpiryDisclaimer(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Center(child: ExpiryDisclaimer()),
+          ),
         ],
       ),
     );
@@ -664,6 +749,7 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
     }
 
     return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -679,8 +765,6 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
                       child: Text(
                         'Review ingredients',
                         style: text.titleLarge,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -689,8 +773,6 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
                       style: text.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -713,6 +795,28 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
                   ),
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          // Detected ingredients animate in as image chips
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (int i = 0; i < state.items.length; i++)
+                StaggeredEntry(
+                  index: i,
+                  child: Chip(
+                    avatar: IngredientVisual(name: state.items[i].name, size: 22),
+                    label: Text(
+                      state.items[i].quantity != null
+                          ? '${state.items[i].quantity!.toStringAsFixed(state.items[i].quantity! % 1 == 0 ? 0 : 1)} ${state.items[i].name}'
+                          : state.items[i].name,
+                      style: text.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    side: BorderSide(color: context.tokens.hairline),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -806,8 +910,15 @@ class _VoiceInputPageState extends State<VoiceInputPage> {
               context.read<VoiceInputBloc>().add(const ResetToIdle());
             },
           ),
-          const SizedBox(height: AppSpacing.xl),
-          const ExpiryDisclaimer(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Center(child: ExpiryDisclaimer()),
+          ),
         ],
       ),
     );

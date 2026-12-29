@@ -134,7 +134,7 @@ class UserPreferences extends Equatable {
     this.allergens = const <String>[],
     this.dislikedIngredients = const <String>[],
     this.preferredCuisines = const <String>[],
-    this.allowAiIllustration = false,
+    this.allowAiIllustration = true,
     this.voiceFeedbackEnabled = true,
     this.highContrast = false,
     this.reduceMotion = false,

@@ -13,6 +13,7 @@ import 'package:rescue_recipe/features/ingredients/domain/usecases/update_ingred
 import 'package:rescue_recipe/features/ingredients/presentation/cubit/inventory_cubit.dart';
 import 'package:rescue_recipe/features/ingredients/presentation/widgets/add_ingredient_sheet.dart';
 import 'package:rescue_recipe/features/ingredients/presentation/widgets/ingredient_details_sheet.dart';
+import 'package:rescue_recipe/features/ingredients/presentation/widgets/ingredient_visual.dart';
 
 import 'inventory_cubit_test.dart';
 
@@ -64,7 +65,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Add Ingredient'), findsOneWidget);
-      expect(find.text('Browse Categories'), findsOneWidget);
+      expect(find.text('Vegetables'), findsOneWidget);
+      expect(find.text('Quantity'), findsNothing);
+      expect(find.text('Storage Location'), findsNothing);
+
+      // Select Tomato from the 3-column grid
+      await tester.tap(find.text('Tomato'));
+      await tester.pumpAndSettle();
+
       final listFinder = find.byKey(const Key('add_ingredient_form_scroll'));
       final scrollCtrl = tester.widget<ListView>(listFinder).controller!;
       await tester.scrollUntilVisible(
@@ -98,8 +106,8 @@ void main() {
       await tester.enterText(nameField, 'tomato');
       await tester.pumpAndSettle();
 
-      // Canonical name in preview card
-      expect(find.text('Tomato'), findsOneWidget);
+      // Canonical name in preview card (and capitalised grid tile)
+      expect(find.text('Tomato'), findsWidgets);
 
       // Shelf life advisory is present and marked approximate
       final scrollCtrl = tester.widget<ListView>(find.byKey(const Key('add_ingredient_form_scroll'))).controller!;
@@ -134,7 +142,52 @@ void main() {
       await tester.tap(find.text('Did you mean broccoli?'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Broccoli'), findsOneWidget);
+      expect(find.text('Broccoli'), findsWidgets);
+    });
+
+    testWidgets('Vegetables grid shows Bell pepper once (no duplicate Capsicum) and capitalised labels',
+        (tester) async {
+      await tester.pumpWidget(
+        buildTestHost(
+          AddIngredientSheet(onAdd: (_, __) async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bell pepper'), findsOneWidget);
+      expect(find.text('Capsicum'), findsNothing);
+      expect(find.text('Spinach'), findsOneWidget);
+      expect(find.text('Cabbage'), findsOneWidget);
+      expect(find.text('Beetroot'), findsOneWidget);
+      expect(find.text('Cauliflower'), findsOneWidget);
+      expect(find.text('Radish'), findsOneWidget);
+    });
+
+    test('IngredientVisual maps all catalog items to assets/ingredients/*.png', () {
+      final paths = IngredientVisual.requiredAssetPaths;
+      expect(paths, contains('assets/ingredients/cabbage.png'));
+      expect(paths, contains('assets/ingredients/cauliflower.png'));
+      expect(paths, contains('assets/ingredients/beetroot.png'));
+      expect(paths, contains('assets/ingredients/radish.png'));
+      expect(paths, contains('assets/ingredients/spinach.png'));
+      expect(paths, contains('assets/ingredients/apple.png'));
+      expect(IngredientVisual.assetPathFor('Bell Pepper'), 'assets/ingredients/bell_pepper.png');
+    });
+
+    testWidgets('IngredientVisual falls back to neutral food icon with no container or letter',
+        (tester) async {
+      await tester.pumpWidget(
+        buildTestHost(
+          const Center(
+            child: IngredientVisual(name: 'unknown_herb_xyz', size: 48),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
+      expect(find.text('U'), findsNothing);
+      expect(find.byType(Container), findsNothing);
     });
 
     testWidgets('Storage location tiles can be toggled', (tester) async {
@@ -147,6 +200,9 @@ void main() {
           AddIngredientSheet(onAdd: (_, __) async {}),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tomato'));
       await tester.pumpAndSettle();
 
       final scrollCtrl = tester.widget<ListView>(find.byKey(const Key('add_ingredient_form_scroll'))).controller!;

@@ -218,11 +218,40 @@ void main() {
     expect(find.text('Auto (AI)'), findsNothing);
     expect(find.textContaining('Mode: Auto'), findsNothing);
 
-    // Verify 3 language chips are present
+    // Verify 3 language segments are present
     expect(find.text('English'), findsOneWidget);
     expect(find.text('Tamil'), findsOneWidget);
     expect(find.text('Hindi'), findsOneWidget);
 
+    // Verify separate example ingredient chips
+    expect(find.text('3 tomatoes'), findsOneWidget);
+    expect(find.text('2 onions'), findsOneWidget);
+    expect(find.text('1 bunch spinach'), findsOneWidget);
+    expect(find.text('Expiring tomorrow'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('VoiceInputPage renders processing orb in extracting state without overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final bloc = _TestVoiceInputBloc(
+      speechRepository: fakeSpeech,
+      extractIngredients: ExtractIngredientsFromTranscript(fakeExtraction),
+      applyVoiceCorrection: const ApplyVoiceCorrection(),
+      confirmIngredients:
+          ConfirmIngredients(AddIngredients(fakeIngredientRepo)),
+      initialState: const VoiceInputExtracting(transcript: 'three tomatoes'),
+    );
+    addTearDown(bloc.close);
+
+    await tester.pumpWidget(buildVoiceApp(bloc));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Extracting ingredients...'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

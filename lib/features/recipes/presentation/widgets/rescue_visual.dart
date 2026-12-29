@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/ranked_recipe.dart';
 import 'recipe_image.dart';
 
-enum RescueButtonStyle { outlined, filled }
+enum RescueButtonStyle 
+
+ { 
+ outlined, filled 
+
+ }
 
 /// Pill action button used for "View recipe" and "Start cooking".
-class RescueActionButton extends StatefulWidget {
+
+class RescueActionButton extends StatefulWidget
+
+ {
   const RescueActionButton({
     super.key,
     required this.label,
@@ -176,9 +183,8 @@ class RescueHeroCardV2 extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 190,
-              width: double.infinity,
+            AspectRatio(
+              aspectRatio: 16 / 9,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -187,6 +193,7 @@ class RescueHeroCardV2 extends StatelessWidget {
                     photoUrl: photoUrl,
                     borderRadius: BorderRadius.zero,
                     showCreditBadge: false,
+                    fillParent: true,
                   ),
                   IgnorePointer(
                     child: DecoratedBox(
@@ -367,9 +374,8 @@ class RecipePhotoCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  height: 150,
-                  width: double.infinity,
+                AspectRatio(
+                  aspectRatio: 16 / 9,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -378,7 +384,40 @@ class RecipePhotoCard extends StatelessWidget {
                         photoUrl: photoUrl,
                         borderRadius: BorderRadius.zero,
                         showCreditBadge: false,
+                        fillParent: true,
                       ),
+                      if (photoUrl != null && photoUrl!.isNotEmpty) ...[
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: const [0.35, 1.0],
+                                colors: [
+                                  Colors.transparent,
+                                  AppColors.ink.withValues(alpha: 0.78),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          bottom: 10,
+                          child: Text(
+                            recipe.title,
+                            maxLines: 2,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontFamily: AppTypography.headingFont,
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ],
                       Positioned(
                         top: 8,
                         right: 8,
@@ -413,15 +452,6 @@ class RecipePhotoCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        recipe.title,
-                        maxLines: 2,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
                       Text(
                         item.reason,
                         style: theme.textTheme.bodySmall?.copyWith(

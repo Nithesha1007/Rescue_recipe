@@ -113,6 +113,7 @@ class GeminiRecipeDataSourceImpl implements GeminiRecipeDataSource {
         'For EVERY preparation step in "steps", you MUST specify "uses" (array of ingredient names used in that step) '
         'and the step text MUST state the exact quantity and unit for every ingredient it uses (taken from the ingredients list, e.g. "Add 2 diced tomatoes and 1 tbsp of olive oil"). '
         'Provide a "videoSearchQuery" string optimized for finding cooking videos (e.g. "tomato spinach scramble recipe"). '
+        'Provide a concise English "imageQuery" string for each recipe (2 to 4 words, e.g. "pepper rasam", "potato onion hash") optimized for food photo search. '
         'Output MUST be a JSON array of recipe objects adhering strictly to the schema.';
 
     final userContent = jsonEncode({
@@ -198,7 +199,9 @@ class GeminiRecipeDataSourceImpl implements GeminiRecipeDataSource {
                   'required': ['missingIngredient', 'substitute', 'note']
                 }
               },
-              'whyRecommended': {'type': 'STRING'}
+              'whyRecommended': {'type': 'STRING'},
+              'imageQuery': {'type': 'STRING'},
+              'imagePrompt': {'type': 'STRING'}
             },
             'required': [
               'title',
@@ -360,6 +363,17 @@ class GeminiRecipeDataSourceImpl implements GeminiRecipeDataSource {
           }
         }
 
+        final rawImageQuery = (item['imageQuery'] as String?)?.trim() ?? '';
+        final imageQuery = rawImageQuery.isNotEmpty && !rawImageQuery.contains('http')
+            ? rawImageQuery
+            : title;
+        final rawImagePrompt = (item['imagePrompt'] as String?)?.trim() ?? '';
+        final imagePrompt = rawImagePrompt.isNotEmpty &&
+                !rawImagePrompt.contains('http') &&
+                rawImagePrompt.length <= 240
+            ? rawImagePrompt
+            : null;
+
         recipes.add(Recipe(
           id: 'gemini_${DateTime.now().millisecondsSinceEpoch}_$i',
           title: title,
@@ -374,7 +388,8 @@ class GeminiRecipeDataSourceImpl implements GeminiRecipeDataSource {
           substitutions: substitutions,
           aiReason: whyRecommended,
           source: RecipeSource.gemini,
-          imageQuery: title,
+          imageQuery: imageQuery,
+          imagePrompt: imagePrompt,
           videoSearchQuery: videoSearchQuery,
         ));
       }

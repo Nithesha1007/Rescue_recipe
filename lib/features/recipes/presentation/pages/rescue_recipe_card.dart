@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,9 +5,12 @@ import '../../../../core/domain/ingredient_emoji.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/entities/ranked_recipe.dart';
 import '../widgets/dish_art.dart';
+import '../widgets/recipe_image.dart';
 
 /// Shared RecipeCard used on Rescue, Recipe ideas, Saved, and Generate.
-/// Supports both Photo and DishArt variants with fixed 16:10 hero aspect ratio.
+/// Regular cards keep the 16:9 photo (max 170dp) clean with title, reason, meta,
+/// Uses chips, and a 44dp play IconButton; only [featured] ("Today's rescue
+/// mission") shows the title over the photo scrim and two equal action buttons.
 class RescueRecipeCard extends StatefulWidget {
   const RescueRecipeCard({
     super.key,
@@ -22,6 +24,7 @@ class RescueRecipeCard extends StatefulWidget {
     this.isSaved = false,
     this.onBookmarkTap,
     this.featured = false,
+    this.isLoadingPhoto = false,
   });
 
   final RankedRecipe ranked;
@@ -31,6 +34,7 @@ class RescueRecipeCard extends StatefulWidget {
   final IconData badgeIcon;
   final bool isSaved;
   final bool featured;
+  final bool isLoadingPhoto;
   final VoidCallback onView;
   final VoidCallback onStartCooking;
   final VoidCallback? onBookmarkTap;
@@ -95,16 +99,14 @@ class _RescueRecipeCardState extends State<RescueRecipeCard>
             ? recipe.imageUrl
             : null);
 
-    final usesItems = widget.ranked.matchedExpiringIngredients.isNotEmpty
-        ? widget.ranked.matchedExpiringIngredients
-            .take(2)
-            .map((e) => e.name)
-            .toList()
+    final allUses = widget.ranked.matchedExpiringIngredients.isNotEmpty
+        ? widget.ranked.matchedExpiringIngredients.map((e) => e.name).toList()
         : recipe.ingredients
             .where((i) => !i.isPantryStaple)
-            .take(2)
             .map((i) => i.name)
             .toList();
+    final usesItems = allUses.take(3).toList();
+    final extraUsesCount = (allUses.length - usesItems.length).clamp(0, 99);
 
     return ScaleTransition(
       scale: _tapCtrl,
@@ -133,140 +135,129 @@ class _RescueRecipeCardState extends State<RescueRecipeCard>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ───────── 16:10 HERO (PHOTO OR DISH ART) ─────────
+              // ───────── 16:9 PHOTO ─────────
               AspectRatio(
-                aspectRatio: 16 / 10,
+                aspectRatio: 16 / 9,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    DishArt(
-                      recipe: recipe,
-                      borderRadius: BorderRadius.zero,
-                      showIllustrationTag: activePhoto == null,
-                    ),
                     if (activePhoto != null)
-                      _FadeHeroPhoto(photoUrl: activePhoto),
+                      RecipeImage(
+                        recipe: recipe,
+                        photoUrl: activePhoto,
+                        enableHero: false,
+                        fillParent: true,
+                        borderRadius: BorderRadius.zero,
+                        showIllustrationTag: false,
+                      )
+                    else if (widget.isLoadingPhoto)
+                      const RecipeImageShimmer(borderRadius: BorderRadius.zero)
+                    else
+                      DishArt(
+                        recipe: recipe,
+                        borderRadius: BorderRadius.zero,
+                        showIllustrationTag: false,
+                      ),
 
-                    // Bottom gradient scrim for readable title
+                    // Bottom gradient + white title on the photo
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          stops: const [0.45, 1.0],
+                          stops: const [0.42, 1.0],
                           colors: [
                             Colors.transparent,
-                            AppColors.ink.withValues(alpha: 0.72),
+                            AppColors.ink.withValues(alpha: 0.65),
                           ],
                         ),
                       ),
                     ),
-
-                    if (widget.badgeLabel != null)
-                      Positioned(
-                        top: 12,
-                        left: 12,
-                        child: _Pill(
-                          icon: widget.badgeIcon,
-                          label: widget.badgeLabel!,
-                          background: AppColors.orange,
-                          foreground: AppColors.white,
-                        ),
-                      ),
-
-                    if (widget.onBookmarkTap != null)
-                      Positioned(
-                        top: 12,
-                        right: 12,
-                        child: ScaleTransition(
-                          scale: _bookmarkCtrl,
-                          child: GestureDetector(
-                            onTap: _handleBookmark,
-                            behavior: HitTestBehavior.opaque,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: const BoxDecoration(
-                                color: AppColors.black45,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                widget.isSaved
-                                    ? Icons.bookmark_rounded
-                                    : Icons.bookmark_border_rounded,
-                                color: widget.isSaved
-                                    ? AppColors.orange
-                                    : AppColors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    // Title (20 w700 max 2 lines with ellipsis) + tiny credit
                     Positioned(
-                      left: AppSpacing.lg,
-                      right: AppSpacing.lg,
+                      left: AppSpacing.md,
+                      right: AppSpacing.md,
                       bottom: AppSpacing.md,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            recipe.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleLarge?.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w700,
-                              shadows: const [
-                                Shadow(
-                                  offset: Offset(0, 1),
-                                  blurRadius: 4,
-                                  color: AppColors.black45,
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (activePhoto != null &&
-                              widget.photoCredit != null &&
-                              widget.photoCredit!.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              widget.photoCredit!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.cardMicro.copyWith(
-                                color: AppColors.white.withValues(alpha: 0.85),
-                              ),
+                      child: Text(
+                        recipe.title,
+                        maxLines: 2,
+                        style: text.titleLarge?.copyWith(
+                          fontFamily: AppTypography.headingFont,
+                          color: AppColors.white,
+                          fontWeight: FontWeight.w700,
+                          shadows: const [
+                            Shadow(
+                              offset: Offset(0, 1),
+                              blurRadius: 4,
+                              color: AppColors.black45,
                             ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
 
-              // ───────── CARD BODY ─────────
+                      if (widget.badgeLabel != null)
+                        Positioned(
+                          top: AppSpacing.md,
+                          left: AppSpacing.md,
+                          child: _Pill(
+                            icon: widget.badgeIcon,
+                            label: widget.badgeLabel!,
+                            background: AppColors.orange,
+                            foreground: AppColors.white,
+                          ),
+                        ),
+
+                      if (widget.onBookmarkTap != null)
+                        Positioned(
+                          top: AppSpacing.md,
+                          right: AppSpacing.md,
+                          child: ScaleTransition(
+                            scale: _bookmarkCtrl,
+                            child: GestureDetector(
+                              onTap: _handleBookmark,
+                              behavior: HitTestBehavior.opaque,
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: AppColors.white.withValues(alpha: 0.92),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: context.tokens.hairline),
+                                ),
+                                child: Icon(
+                                  widget.isSaved
+                                      ? Icons.bookmark_rounded
+                                      : Icons.bookmark_border_rounded,
+                                  color: widget.isSaved
+                                      ? AppColors.orange
+                                      : AppColors.ink,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+              // ───────── CARD BODY (12DP INNER PADDING) ─────────
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // One-line reason (13)
+                    // Full reason text (wraps to 2 lines, no ellipsis)
                     Text(
                       widget.ranked.reason,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
                       style: AppTypography.insightsBody.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
 
-                    // Chips: time, difficulty, Have X of Y
+                    // ONE meta row (Wrap): timer, level, status
                     Wrap(
                       spacing: AppSpacing.xs,
                       runSpacing: AppSpacing.xs,
@@ -286,9 +277,11 @@ class _RescueRecipeCardState extends State<RescueRecipeCard>
                         ),
                         _Pill(
                           icon: allOnHand
-                              ? Icons.check_circle_outline
-                              : Icons.add_shopping_cart_rounded,
-                          label: 'Have $haveCount of $totalCount',
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.shopping_basket_outlined,
+                          label: allOnHand
+                              ? 'Have $haveCount of $totalCount'
+                              : 'Missing $missing',
                           background: (allOnHand
                                   ? AppColors.low
                                   : AppColors.orange)
@@ -300,7 +293,7 @@ class _RescueRecipeCardState extends State<RescueRecipeCard>
                       ],
                     ),
 
-                    // "Uses: Potato, Onion" mini chips with ingredient emoji
+                    // "Uses" row: up to 3 ingredient chips + "+N" if more
                     if (usesItems.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Wrap(
@@ -336,26 +329,49 @@ class _RescueRecipeCardState extends State<RescueRecipeCard>
                                 ),
                               ),
                             ),
+                          if (extraUsesCount > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.orange
+                                    .withValues(alpha: AppSizes.iconBadgeBgAlpha),
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: Text(
+                                '+$extraUsesCount',
+                                maxLines: 1,
+                                style: text.labelSmall?.copyWith(
+                                  color: AppColors.orangeDark,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ],
 
-                    // Optional substitution line
-                    if (recipe.substitutions.isNotEmpty) ...[
+                    // Substitution line ONLY when something is missing
+                    if (!allOnHand && recipe.substitutions.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.swap_horiz_rounded,
-                            size: 16,
-                            color: AppColors.orange,
+                          const Padding(
+                            padding: EdgeInsets.only(top: 2),
+                            child: Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 16,
+                              color: AppColors.orange,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'Substitute with ${recipe.substitutions.first.substitute}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: text.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -365,56 +381,86 @@ class _RescueRecipeCardState extends State<RescueRecipeCard>
                       ),
                     ],
 
+                    // Two equal buttons: View recipe + Start cooking
                     const SizedBox(height: AppSpacing.md),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final textScale =
+                            MediaQuery.textScalerOf(context).scale(1.0);
+                        final stackButtons = constraints.maxWidth <
+                                AppSizes.recipeActionStackBreakpoint ||
+                            textScale > AppSizes.recipeActionStackScale;
 
-                    // Two 48dp buttons (never wrap)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              widget.onView();
-                            },
-                            icon: const Icon(Icons.menu_book_rounded, size: 18),
-                            label: const FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text('View recipe', maxLines: 1),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(AppSizes.minTap),
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              foregroundColor: AppColors.orangeDark,
-                              side: BorderSide(
-                                color: AppColors.orange.withValues(alpha: 0.5),
-                              ),
-                              shape: const StadiumBorder(),
-                            ),
+                        final viewBtn = OutlinedButton.icon(
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            widget.onView();
+                          },
+                          icon: const Icon(Icons.menu_book_rounded, size: 18),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('View recipe', maxLines: 1),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () {
-                              HapticFeedback.mediumImpact();
-                              widget.onStartCooking();
-                            },
-                            icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                            label: const FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text('Start cooking', maxLines: 1),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(AppSizes.minTap),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            foregroundColor: AppColors.orangeDark,
+                            side: BorderSide(
+                              color: AppColors.orange.withValues(alpha: 0.5),
                             ),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(AppSizes.minTap),
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              backgroundColor: AppColors.orange,
-                              foregroundColor: AppColors.white,
-                              shape: const StadiumBorder(),
-                            ),
+                            shape: const StadiumBorder(),
                           ),
-                        ),
-                      ],
+                        );
+
+                        final cookBtn = FilledButton.icon(
+                          onPressed: () {
+                            HapticFeedback.mediumImpact();
+                            widget.onStartCooking();
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Start cooking', maxLines: 1),
+                          ),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(AppSizes.minTap),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            backgroundColor: AppColors.orange,
+                            foregroundColor: AppColors.white,
+                            shape: const StadiumBorder(),
+                          ),
+                        );
+
+                        if (stackButtons) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              viewBtn,
+                              const SizedBox(height: AppSpacing.sm),
+                              cookBtn,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          children: [
+                            Expanded(child: viewBtn),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(child: cookBtn),
+                          ],
+                        );
+                      },
                     ),
+                    if (widget.photoCredit != null &&
+                        widget.photoCredit!.contains('Pixabay')) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Images from Pixabay',
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -422,30 +468,6 @@ class _RescueRecipeCardState extends State<RescueRecipeCard>
           ),
         ),
       ),
-    );
-  }
-}
-
-class _FadeHeroPhoto extends StatelessWidget {
-  const _FadeHeroPhoto({required this.photoUrl});
-  final String photoUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    if (photoUrl.startsWith('asset:')) {
-      return Image.asset(
-        photoUrl.substring(6),
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-      );
-    }
-
-    return CachedNetworkImage(
-      imageUrl: photoUrl,
-      fit: BoxFit.cover,
-      fadeInDuration: AppDurations.fast,
-      placeholder: (_, __) => const SizedBox.shrink(),
-      errorWidget: (_, __, ___) => const SizedBox.shrink(),
     );
   }
 }
@@ -476,13 +498,18 @@ class _Pill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: foreground),
           const SizedBox(width: 4),
-          Text(
-            label,
-            maxLines: 1,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w700,
-                ),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ),
           ),
         ],
       ),

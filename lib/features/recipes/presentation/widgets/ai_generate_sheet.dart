@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/domain/expiry_priority.dart';
-import '../../../../core/domain/ingredient_emoji.dart';
 import '../../../../core/domain/ingredient_vocabulary.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../ingredients/domain/entities/ingredient.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../ingredients/presentation/cubit/inventory_state.dart';
+import '../../../ingredients/presentation/widgets/ingredient_visual.dart';
 import '../../../recipes/data/datasources/offline_recipe_source.dart';
 import '../../../recipes/domain/entities/diet_tag.dart';
 import '../../../recipes/domain/entities/ranked_recipe.dart';
@@ -39,11 +40,12 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
   String _selectedDifficulty = 'Any';
   int _maxTimeMinutes = 30;
   int _servings = 2;
+  bool _showAllIngredients = false;
   bool _isGenerating = false;
   String? _errorText;
 
   static const List<(String, IconData)> _mealTypes = [
-    ('Any', Icons.apps_rounded),
+    ('Any', Icons.restaurant_menu_rounded),
     ('Breakfast', Icons.wb_sunny_outlined),
     ('Lunch', Icons.lunch_dining_rounded),
     ('Dinner', Icons.dinner_dining_rounded),
@@ -114,7 +116,7 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
   }
 
   Future<void> _generateRecipes() async {
-    if (_isGenerating) return;
+    if (_isGenerating || _selectedIngredientNames.isEmpty) return;
     final nav = Navigator.of(context);
     final cubit = context.read<RescueSuggestionsCubit>();
     setState(() {
@@ -136,21 +138,25 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
           return false;
         }
         if (_selectedDifficulty != 'Any' &&
-            r.recipe.difficulty.toLowerCase() != _selectedDifficulty.toLowerCase()) {
+            r.recipe.difficulty.toLowerCase() !=
+                _selectedDifficulty.toLowerCase()) {
           return false;
         }
         return true;
       }).toList();
 
-      final effectiveMatches = matches.isNotEmpty ? matches : List<RankedRecipe>.from(pool);
+      final effectiveMatches =
+          matches.isNotEmpty ? matches : List<RankedRecipe>.from(pool);
 
       if (_selectedIngredientNames.isNotEmpty) {
         effectiveMatches.sort((a, b) {
           final aCount = a.recipe.ingredients
-              .where((i) => _selectedIngredientNames.contains(IngredientVocabulary.resolve(i.name)))
+              .where((i) => _selectedIngredientNames
+                  .contains(IngredientVocabulary.resolve(i.name)))
               .length;
           final bCount = b.recipe.ingredients
-              .where((i) => _selectedIngredientNames.contains(IngredientVocabulary.resolve(i.name)))
+              .where((i) => _selectedIngredientNames
+                  .contains(IngredientVocabulary.resolve(i.name)))
               .length;
           if (aCount != bCount) return bCount.compareTo(aCount);
           return b.totalScore.compareTo(a.totalScore);
@@ -163,7 +169,9 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
 
       final fallbackNote = cubit.state.offlineReason != null
           ? 'Bundled recipes ranked (${cubit.state.offlineReason})'
-          : (matches.isEmpty ? 'Widened filters to show best matches' : null);
+          : (matches.isEmpty
+              ? 'Widened filters to show best matches'
+              : null);
 
       nav.pop();
       nav.push(
@@ -192,6 +200,7 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final text = theme.textTheme;
     final tokens = context.tokens;
 
@@ -202,18 +211,22 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
       builder: (ctx, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+            color: scheme.surface,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
           ),
           child: Column(
             children: [
               Center(
                 child: Container(
-                  margin: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.xs),
+                  margin: const EdgeInsets.only(
+                    top: AppSpacing.md,
+                    bottom: AppSpacing.xs,
+                  ),
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.outlineVariant,
+                    color: scheme.outlineVariant,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
@@ -226,17 +239,22 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                     vertical: AppSpacing.sm,
                   ),
                   children: [
-                    // 1. Header row: icon + title + close button, 1-line subtitle
+                    // Header
                     Row(
                       children: [
-                        const Icon(Icons.auto_awesome_rounded, color: AppColors.orange, size: 26),
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: AppColors.orange,
+                          size: 26,
+                        ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
                             'What can I cook today?',
-                            style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium?.copyWith(
+                              fontFamily: AppTypography.headingFont,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         IconButton(
@@ -248,231 +266,592 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                     ),
                     Text(
                       'Pick ingredients and meal preferences to rank recipes.',
-                      style: text.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
 
-                    // 2. Ingredients section with count + Wrap(Select all, Clear)
-                    BlocBuilder<InventoryCubit, InventoryState>(
-                      builder: (context, invState) {
-                        final deduped = invState is InventoryLoaded
-                            ? _deduplicate(invState.items)
-                            : <_DedupedIngredient>[];
+                    // 1. Ingredients Card (2 rows + Show all, no tile background container)
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: BlocBuilder<InventoryCubit, InventoryState>(
+                        builder: (context, invState) {
+                          final deduped = invState is InventoryLoaded
+                              ? _deduplicate(invState.items)
+                              : <_DedupedIngredient>[];
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              alignment: WrapAlignment.spaceBetween,
-                              spacing: AppSpacing.sm,
-                              runSpacing: AppSpacing.xs,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Ingredients',
-                                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                alignment: WrapAlignment.spaceBetween,
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.xs,
+                                children: [
+                                  Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: AppSpacing.xs,
+                                    runSpacing: AppSpacing.xs,
+                                    children: [
+                                      Text(
+                                        'Ingredients',
+                                        style: text.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.sm,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.orange
+                                              .withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.pill,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${_selectedIngredientNames.length} selected',
+                                          style: text.labelSmall?.copyWith(
+                                            color: AppColors.orangeDark,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Wrap(
+                                    spacing: AppSpacing.xs,
+                                    children: [
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.sm,
+                                          ),
+                                        ),
+                                        onPressed: deduped.isEmpty
+                                            ? null
+                                            : () => _selectAll(deduped),
+                                        child: const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text('Select all', maxLines: 1),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.sm,
+                                          ),
+                                        ),
+                                        onPressed:
+                                            _selectedIngredientNames.isEmpty
+                                                ? null
+                                                : _clearSelection,
+                                        child: const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text('Clear', maxLines: 1),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              if (deduped.isEmpty)
+                                Text(
+                                  'No ingredients in kitchen yet. Add items to generate recipes.',
+                                  style: text.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                )
+                              else
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final scale = MediaQuery.textScalerOf(context)
+                                        .scale(1.0);
+                                    final columns =
+                                        (constraints.maxWidth < 280 ||
+                                                scale >= 1.6)
+                                            ? 2
+                                            : 3;
+                                    final collapsedCount = columns * 2;
+                                    final canExpand =
+                                        deduped.length > collapsedCount;
+                                    final visibleItems =
+                                        (_showAllIngredients || !canExpand)
+                                            ? deduped
+                                            : deduped
+                                                .take(collapsedCount)
+                                                .toList();
+                                    final tileExtent =
+                                        76 + (28 * scale.clamp(1.0, 2.0));
+
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        GridView.builder(
+                                          shrinkWrap: true,
+                                          physics:
+                                              const NeverScrollableScrollPhysics(),
+                                          padding: EdgeInsets.zero,
+                                          itemCount: visibleItems.length,
+                                          gridDelegate:
+                                              SliverGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: columns,
+                                            mainAxisSpacing: AppSpacing.sm,
+                                            crossAxisSpacing: AppSpacing.sm,
+                                            mainAxisExtent: tileExtent,
+                                          ),
+                                          itemBuilder: (context, index) {
+                                            final item = visibleItems[index];
+                                            final display =
+                                                L10nFormatters.ingredientName(
+                                              context,
+                                              item.canonicalKey,
+                                            );
+                                            final isSel = !item.isExpired &&
+                                                _selectedIngredientNames
+                                                    .contains(item.canonicalKey);
+
+                                            return InkWell(
+                                              onTap: item.isExpired
+                                                  ? null
+                                                  : () {
+                                                      setState(() {
+                                                        if (isSel) {
+                                                          _selectedIngredientNames
+                                                              .remove(item
+                                                                  .canonicalKey);
+                                                        } else {
+                                                          _selectedIngredientNames
+                                                              .add(item
+                                                                  .canonicalKey);
+                                                        }
+                                                      });
+                                                    },
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                AppRadius.md,
+                                              ),
+                                              child: Container(
+                                                padding: const EdgeInsets.all(
+                                                  AppSpacing.xs,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    AppRadius.md,
+                                                  ),
+                                                  border: isSel
+                                                      ? Border.all(
+                                                          color: AppColors.orange,
+                                                          width: 1.5,
+                                                        )
+                                                      : null,
+                                                ),
+                                                child: Stack(
+                                                  children: [
+                                                    Center(
+                                                      child: Column(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          IngredientVisual(
+                                                            name:
+                                                                item.canonicalKey,
+                                                            size: 40,
+                                                          ),
+                                                          const SizedBox(
+                                                            height: 4,
+                                                          ),
+                                                          Expanded(
+                                                            child: Align(
+                                                              alignment:
+                                                                  Alignment
+                                                                      .topCenter,
+                                                              child: Text(
+                                                                item.isExpired
+                                                                    ? '$display (Expired)'
+                                                                    : display,
+                                                                style: text
+                                                                    .labelSmall
+                                                                    ?.copyWith(
+                                                                  color: item
+                                                                          .isExpired
+                                                                      ? AppColors
+                                                                          .critical
+                                                                      : (isSel
+                                                                          ? AppColors.orangeDark
+                                                                          : scheme.onSurface),
+                                                                  fontWeight: isSel
+                                                                      ? FontWeight
+                                                                          .w700
+                                                                      : FontWeight
+                                                                          .w600,
+                                                                ),
+                                                                textAlign:
+                                                                    TextAlign
+                                                                        .center,
+                                                                maxLines: 2,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    if (isSel)
+                                                      const Positioned(
+                                                        top: 0,
+                                                        right: 0,
+                                                        child: Icon(
+                                                          Icons
+                                                              .check_circle_rounded,
+                                                          size: 16,
+                                                          color:
+                                                              AppColors.orange,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                        if (canExpand) ...[
+                                          const SizedBox(height: AppSpacing.xs),
+                                          Align(
+                                            alignment: Alignment.center,
+                                            child: TextButton.icon(
+                                              onPressed: () => setState(() {
+                                                _showAllIngredients =
+                                                    !_showAllIngredients;
+                                              }),
+                                              icon: Icon(
+                                                _showAllIngredients
+                                                    ? Icons.expand_less_rounded
+                                                    : Icons.expand_more_rounded,
+                                                size: 18,
+                                              ),
+                                              label: Text(
+                                                _showAllIngredients
+                                                    ? 'Show less'
+                                                    : 'Show all (${deduped.length})',
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    );
+                                  },
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // 2. Meal Occasion Card (single horizontal row of chips with icons)
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Meal Occasion',
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: _mealTypes.map((entry) {
+                                final (type, icon) = entry;
+                                final isSel = _selectedMealType == type;
+                                return Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: AppSpacing.xs,
+                                  ),
+                                  child: ChoiceChip(
+                                    avatar: Icon(
+                                      icon,
+                                      size: 16,
+                                      color: isSel
+                                          ? AppColors.orangeDark
+                                          : AppColors.inkSoft,
                                     ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Container(
+                                    label: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(type, maxLines: 1),
+                                    ),
+                                    selected: isSel,
+                                    showCheckmark: false,
+                                    selectedColor: AppColors.orange
+                                        .withValues(alpha: 0.2),
+                                    onSelected: (sel) {
+                                      if (sel) {
+                                        setState(
+                                            () => _selectedMealType = type);
+                                      }
+                                    },
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // 3. Max Time Card (gradient slider + live value bubble)
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Max Preparation Time',
+                                  style: text.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      AppColors.orange,
+                                      AppColors.orangeDark,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                ),
+                                child: Text(
+                                  '$_maxTimeMinutes min',
+                                  style: text.labelMedium?.copyWith(
+                                    color: AppColors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 6,
+                              trackShape: const _GradientSliderTrackShape(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    AppColors.lime,
+                                    AppColors.orange,
+                                    AppColors.orangeDark,
+                                  ],
+                                ),
+                              ),
+                              thumbColor: AppColors.orangeDark,
+                              overlayColor:
+                                  AppColors.orange.withValues(alpha: 0.2),
+                              valueIndicatorColor: AppColors.orangeDark,
+                              valueIndicatorTextStyle: text.labelSmall?.copyWith(
+                                color: AppColors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            child: Slider(
+                              value: _maxTimeMinutes.toDouble(),
+                              min: 15,
+                              max: 60,
+                              divisions: 3,
+                              label: '$_maxTimeMinutes min',
+                              onChanged: (val) =>
+                                  setState(() => _maxTimeMinutes = val.toInt()),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (final t in [15, 30, 45, 60])
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '$t min',
+                                        maxLines: 1,
+                                        style: text.labelSmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // 4. Difficulty (segmented control) + Servings (rounded stepper)
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Difficulty',
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(color: tokens.hairline),
+                            ),
+                            child: Row(
+                              children: _difficulties.map((d) {
+                                final isSel = _selectedDifficulty == d;
+                                return Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(
+                                      () => _selectedDifficulty = d,
+                                    ),
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.sm),
+                                    child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.sm,
-                                        vertical: 2,
+                                        vertical: AppSpacing.sm,
+                                        horizontal: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: AppColors.orange.withValues(alpha: 0.14),
-                                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                                        color: isSel
+                                            ? AppColors.orange
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.sm,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            d,
+                                            maxLines: 1,
+                                            style: text.labelSmall?.copyWith(
+                                              color: isSel
+                                                  ? AppColors.white
+                                                  : scheme.onSurface,
+                                              fontWeight: isSel
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Servings',
+                                  style: text.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                  border: Border.all(color: tokens.hairline),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.remove_rounded,
+                                          size: 18),
+                                      constraints: const BoxConstraints.tightFor(
+                                        width: 34,
+                                        height: 34,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: _servings > 1
+                                          ? () => setState(() => _servings--)
+                                          : null,
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.sm,
                                       ),
                                       child: Text(
-                                        '${_selectedIngredientNames.length} selected',
-                                        style: text.labelSmall?.copyWith(
-                                          color: AppColors.orangeDark,
+                                        '$_servings',
+                                        style: text.titleMedium?.copyWith(
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
-                                Wrap(
-                                  spacing: AppSpacing.xs,
-                                  children: [
-                                    TextButton(
-                                      style: TextButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                                    IconButton(
+                                      icon: const Icon(Icons.add_rounded,
+                                          size: 18),
+                                      constraints: const BoxConstraints.tightFor(
+                                        width: 34,
+                                        height: 34,
                                       ),
-                                      onPressed: deduped.isEmpty ? null : () => _selectAll(deduped),
-                                      child: const Text('Select all', maxLines: 1),
-                                    ),
-                                    TextButton(
-                                      style: TextButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                                      ),
-                                      onPressed: _selectedIngredientNames.isEmpty ? null : _clearSelection,
-                                      child: const Text('Clear', maxLines: 1),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: _servings < 12
+                                          ? () => setState(() => _servings++)
+                                          : null,
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            if (deduped.isEmpty)
-                              Text(
-                                'No ingredients in kitchen yet. Bundled recipes will be suggested.',
-                                style: text.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                              )
-                            else
-                              Wrap(
-                                spacing: AppSpacing.xs,
-                                runSpacing: AppSpacing.xs,
-                                children: deduped.map((item) {
-                                  final emoji = IngredientEmoji.forIngredient(item.canonicalKey);
-                                  final display = L10nFormatters.ingredientName(context, item.canonicalKey);
-                                  if (item.isExpired) {
-                                    return Chip(
-                                      avatar: Text(emoji),
-                                      label: Text('$display (Expired)', maxLines: 1, overflow: TextOverflow.ellipsis),
-                                      backgroundColor: AppColors.critical.withValues(alpha: 0.08),
-                                      side: BorderSide(color: AppColors.critical.withValues(alpha: 0.3)),
-                                    );
-                                  }
-                                  final isSel = _selectedIngredientNames.contains(item.canonicalKey);
-                                  return FilterChip(
-                                    avatar: Text(emoji),
-                                    label: Text(display, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    selected: isSel,
-                                    showCheckmark: true,
-                                    selectedColor: AppColors.orange.withValues(alpha: 0.2),
-                                    onSelected: (sel) {
-                                      setState(() {
-                                        if (sel) {
-                                          _selectedIngredientNames.add(item.canonicalKey);
-                                        } else {
-                                          _selectedIngredientNames.remove(item.canonicalKey);
-                                        }
-                                      });
-                                    },
-                                  );
-                                }).toList(),
                               ),
-                          ],
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-                    // 3. Meal occasion chips with icons
-                    Text('Meal Occasion', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: _mealTypes.map((entry) {
-                        final (type, icon) = entry;
-                        final isSel = _selectedMealType == type;
-                        return ChoiceChip(
-                          avatar: Icon(icon, size: 16, color: isSel ? AppColors.orangeDark : AppColors.inkSoft),
-                          label: Text(type, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          selected: isSel,
-                          selectedColor: AppColors.orange.withValues(alpha: 0.2),
-                          onSelected: (sel) {
-                            if (sel) setState(() => _selectedMealType = type);
-                          },
-                        );
-                      }).toList(),
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-                    // 4. Time slider + pill + tick labels
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Max Preparation Time',
-                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                            ],
                           ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.orange.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            '$_maxTimeMinutes min',
-                            style: text.labelMedium?.copyWith(
-                              color: AppColors.orangeDark,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Slider(
-                      value: _maxTimeMinutes.toDouble(),
-                      min: 15,
-                      max: 60,
-                      divisions: 3,
-                      label: '$_maxTimeMinutes min',
-                      activeColor: AppColors.orange,
-                      onChanged: (val) => setState(() => _maxTimeMinutes = val.toInt()),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          for (final t in [15, 30, 45, 60])
-                            Text('$t', style: text.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                         ],
                       ),
-                    ),
-
-                    const SizedBox(height: AppSpacing.lg),
-                    // Difficulty chips
-                    Text('Difficulty', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: _difficulties.map((d) {
-                        return ChoiceChip(
-                          label: Text(d, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          selected: _selectedDifficulty == d,
-                          selectedColor: AppColors.orange.withValues(alpha: 0.2),
-                          onSelected: (sel) {
-                            if (sel) setState(() => _selectedDifficulty = d);
-                          },
-                        );
-                      }).toList(),
-                    ),
-
-                    const SizedBox(height: AppSpacing.md),
-                    // Servings stepper
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Servings',
-                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
-                          onPressed: _servings > 1 ? () => setState(() => _servings--) : null,
-                        ),
-                        Text('$_servings', style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                        IconButton(
-                          icon: const Icon(Icons.add_circle_outline_rounded),
-                          onPressed: _servings < 12 ? () => setState(() => _servings++) : null,
-                        ),
-                      ],
                     ),
 
                     if (_errorText != null) ...[
@@ -488,7 +867,9 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                             Expanded(
                               child: Text(
                                 _errorText!,
-                                style: text.bodySmall?.copyWith(color: AppColors.critical),
+                                style: text.bodySmall?.copyWith(
+                                  color: AppColors.critical,
+                                ),
                               ),
                             ),
                             TextButton(
@@ -503,7 +884,8 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                   ],
                 ),
               ),
-              // 5. Sticky bottom button
+
+              // 5. Sticky bottom Generate recipes (N) button
               Container(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
@@ -512,18 +894,22 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
                   AppSpacing.lg,
                 ),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
+                  color: scheme.surface,
                   border: Border(top: BorderSide(color: tokens.hairline)),
                 ),
                 child: SafeArea(
                   top: false,
                   child: AppButton(
-                    label: _isGenerating ? 'Generating...' : 'Generate recipes',
+                    label: _isGenerating
+                        ? 'Generating...'
+                        : 'Generate recipes (${_selectedIngredientNames.length})',
                     icon: Icons.soup_kitchen_rounded,
                     loading: _isGenerating,
                     expand: true,
                     variant: AppButtonVariant.filled,
-                    onPressed: _isGenerating ? null : _generateRecipes,
+                    onPressed: (_isGenerating || _selectedIngredientNames.isEmpty)
+                        ? null
+                        : _generateRecipes,
                   ),
                 ),
               ),
@@ -532,6 +918,68 @@ class _AiGenerateSheetState extends State<AiGenerateSheet> {
         );
       },
     );
+  }
+}
+
+class _GradientSliderTrackShape extends RoundedRectSliderTrackShape {
+  const _GradientSliderTrackShape({required this.gradient});
+
+  final Gradient gradient;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 2,
+  }) {
+    final trackRect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+
+    final activeRect = Rect.fromLTRB(
+      trackRect.left,
+      trackRect.top,
+      thumbCenter.dx,
+      trackRect.bottom,
+    );
+    final inactiveRect = Rect.fromLTRB(
+      thumbCenter.dx,
+      trackRect.top,
+      trackRect.right,
+      trackRect.bottom,
+    );
+
+    final radius = Radius.circular(trackRect.height / 2);
+
+    if (activeRect.width > 0) {
+      final activePaint = Paint()
+        ..shader = gradient.createShader(trackRect);
+      context.canvas.drawRRect(
+        RRect.fromRectAndRadius(activeRect, radius),
+        activePaint,
+      );
+    }
+    if (inactiveRect.width > 0) {
+      final inactivePaint = Paint()
+        ..color = sliderTheme.inactiveTrackColor ??
+            AppColors.mist.withValues(alpha: 0.45);
+      context.canvas.drawRRect(
+        RRect.fromRectAndRadius(inactiveRect, radius),
+        inactivePaint,
+      );
+    }
   }
 }
 

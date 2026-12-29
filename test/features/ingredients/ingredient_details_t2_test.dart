@@ -144,7 +144,13 @@ void main() {
 
       expect(find.text('Plan it'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('Delete'), 100);
+      final mainScroll = find.descendant(
+        of: find.byKey(const Key('ingredient_details_scroll')),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(find.text('Delete'), 150, scrollable: mainScroll);
+      await tester.ensureVisible(find.text('Delete'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
@@ -292,14 +298,17 @@ void main() {
       expect(find.textContaining('Priority: Medium'), findsOneWidget);
 
       // Tap Start tracking -> saves with Undo snackbar & switches to countdown ring
-      await tester.drag(
-        find.byKey(const Key('ingredient_details_scroll')),
-        const Offset(0, -180),
-      );
+      final mainScroll = find.descendant(
+        of: find.byKey(const Key('ingredient_details_scroll')),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(find.text('Start tracking'), 150, scrollable: mainScroll);
+      await tester.ensureVisible(find.text('Start tracking'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start tracking'));
       await tester.pumpAndSettle();
       expect(find.text('Undo'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Change date'), -150, scrollable: mainScroll);
       expect(find.text('Change date'), findsOneWidget);
 
       // Tap Undo -> reverts to No date

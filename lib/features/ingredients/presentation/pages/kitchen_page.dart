@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,7 +14,6 @@ import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../../core/widgets/freshness_ring.dart';
 import '../../../../core/widgets/loading_skeleton.dart';
-import '../../../recipes/domain/services/media_resolver.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_cubit.dart';
 import '../../../shell/presentation/cubit/navigation_cubit.dart';
 import '../../domain/entities/ingredient.dart';
@@ -25,6 +26,7 @@ import '../../../voice/presentation/pages/voice_input_page.dart';
 import '../widgets/add_ingredient_sheet.dart';
 import '../widgets/ingredient_details_sheet.dart';
 import '../widgets/ingredient_form_sheet.dart';
+import '../widgets/ingredient_visual.dart';
 
 enum KitchenSort { expiringFirst, recentlyAdded, category, nameAtoZ }
 enum KitchenViewMode { inventory, expiry }
@@ -45,16 +47,14 @@ class _KitchenPageState extends State<KitchenPage> {
   final TextEditingController _searchController = TextEditingController();
   bool _isGridMode = false;
 
-  final Map<String, String?> _ingredientPhotoCache = {};
-
-  static const List<({String key, String displayName, String emoji})> _categoryTabs = [
-    (key: 'All', displayName: 'All', emoji: '🍽️'),
-    (key: 'vegetables', displayName: 'Vegetables', emoji: '🥦'),
-    (key: 'fruits', displayName: 'Fruits', emoji: '🍎'),
-    (key: 'dairyEggs', displayName: 'Dairy & Eggs', emoji: '🥛'),
-    (key: 'meatFish', displayName: 'Meat & Fish', emoji: '🍗'),
-    (key: 'grainsPulses', displayName: 'Grains & Pulses', emoji: '🌾'),
-    (key: 'spicesStaples', displayName: 'Spices & Staples', emoji: '🧂'),
+  static const List<({String key, String displayName, String sampleIngredient})> _categoryTabs = [
+    (key: 'All', displayName: 'All', sampleIngredient: ''),
+    (key: 'vegetables', displayName: 'Vegetables', sampleIngredient: 'tomato'),
+    (key: 'fruits', displayName: 'Fruits', sampleIngredient: 'apple'),
+    (key: 'dairyEggs', displayName: 'Dairy & Eggs', sampleIngredient: 'milk'),
+    (key: 'meatFish', displayName: 'Meat & Fish', sampleIngredient: 'chicken'),
+    (key: 'grainsPulses', displayName: 'Grains & Pulses', sampleIngredient: 'rice'),
+    (key: 'spicesStaples', displayName: 'Spices & Staples', sampleIngredient: 'turmeric'),
   ];
 
   @override
@@ -304,7 +304,9 @@ class _KitchenPageState extends State<KitchenPage> {
                         final isSel = (_selectedCategory == null && tab.key == 'All') ||
                             _selectedCategory == tab.key;
                         return FilterChip(
-                          avatar: Text(tab.emoji),
+                          avatar: tab.sampleIngredient.isEmpty
+                              ? const Icon(Icons.restaurant_menu_rounded, size: 18)
+                              : IngredientVisual(name: tab.sampleIngredient, size: 20),
                           label: Text(tab.displayName),
                           selected: isSel,
                           onSelected: (_) {
@@ -334,7 +336,7 @@ class _KitchenPageState extends State<KitchenPage> {
                               const Icon(Icons.info_outline_rounded, color: AppColors.orange, size: 20),
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
-                                child: Text('Kitchen Freshness Note', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                                child: Text('Kitchen Expiry Note', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),
@@ -439,25 +441,6 @@ class _KitchenPageState extends State<KitchenPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Moved ${item.displayName} to ${newStorage.displayName}')),
     );
-  }
-
-  bool _shouldShowPhoto(Ingredient item) {
-    final cat = IngredientCatalog.getCategory(item.name);
-    return cat == IngredientCategory.vegetables ||
-        cat == IngredientCategory.fruits ||
-        item.name.toLowerCase().contains('herb') ||
-        item.name.toLowerCase().contains('pepper');
-  }
-
-  void _fetchPhotoIfNeeded(String ingredientName) {
-    if (_ingredientPhotoCache.containsKey(ingredientName)) return;
-    if (sl.isRegistered<MediaResolver>()) {
-      sl<MediaResolver>().resolveIngredientMedia(ingredientName: ingredientName).then((res) {
-        if (mounted && res != null) {
-          setState(() => _ingredientPhotoCache[ingredientName] = res.url);
-        }
-      });
-    }
   }
 
   void _showItemActionSheet(BuildContext context, Ingredient item) {
@@ -589,15 +572,18 @@ class _KitchenPageState extends State<KitchenPage> {
     return Scaffold(
       backgroundColor: isLight ? AppColors.cream : theme.colorScheme.surface,
       appBar: AppBar(
+        toolbarHeight: 52,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               context.l10n.navKitchenFull,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              style: text.headlineMedium?.copyWith(
+                fontFamily: AppTypography.headingFont,
+                fontWeight: FontWeight.w700,
+                color: isLight ? AppColors.forest : theme.colorScheme.onSurface,
+              ),
             ),
             BlocBuilder<InventoryCubit, InventoryState>(
               builder: (context, state) {
@@ -711,7 +697,7 @@ class _KitchenPageState extends State<KitchenPage> {
       },
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 6),
+        padding: const EdgeInsets.only(top: 4, bottom: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -812,12 +798,6 @@ class _KitchenPageState extends State<KitchenPage> {
     final todayDate = DateTime(now.year, now.month, now.day);
     final text = context.text;
 
-    for (final item in allItems) {
-      if (_shouldShowPhoto(item)) {
-        _fetchPhotoIfNeeded(item.name);
-      }
-    }
-
     var filtered = allItems;
     if (_selectedStorageTab != 'All') {
       filtered = filtered.where((i) {
@@ -868,7 +848,8 @@ class _KitchenPageState extends State<KitchenPage> {
     int criticalC = 0;
     int highC = 0;
     int mediumC = 0;
-    int fineC = 0;
+    int lowC = 0;
+    int noDateC = 0;
 
     for (final i in allItems) {
       final p = i.priority(today: todayDate);
@@ -886,78 +867,92 @@ class _KitchenPageState extends State<KitchenPage> {
           mediumC++;
           break;
         case ExpiryPriority.low:
+          lowC++;
+          break;
         case ExpiryPriority.unknown:
-          fineC++;
+          noDateC++;
           break;
       }
     }
 
-    // Health sentence
-    final String healthSentence;
-    if (expiredC > 0 || criticalC > 0) {
+    final int datedTotal = expiredC + criticalC + highC + mediumC + lowC;
+
+    // Expiry status sentence (never uses "safe", "fresh", or "healthy")
+    final String statusSentence;
+    if (allItems.isEmpty) {
+      statusSentence = 'No ingredients in stock';
+    } else if (datedTotal == 0 && noDateC > 0) {
+      statusSentence = 'Add expiry dates to see what to use first';
+    } else if (expiredC > 0 || criticalC > 0) {
       final parts = <String>[];
       if (expiredC > 0) parts.add('$expiredC expired');
-      if (criticalC > 0) parts.add('$criticalC need action today');
-      healthSentence = parts.join(', ');
+      if (criticalC > 0) {
+        parts.add('$criticalC ${criticalC == 1 ? 'item needs' : 'items need'} action today');
+      }
+      statusSentence = parts.join(', ');
     } else if (highC > 0) {
-      healthSentence = '$highC expiring soon';
-    } else if (allItems.isEmpty) {
-      healthSentence = 'No ingredients in stock';
+      statusSentence = '$highC expiring soon';
     } else {
-      healthSentence = 'All items are in healthy freshness windows';
+      statusSentence = 'Nothing expires in the next 3 days';
     }
+
+    final noDateItems = allItems.where((i) => i.expiryDate == null).toList();
 
     // Active category object for removable chip
     final activeTab = _selectedCategory != null
         ? _categoryTabs.firstWhere(
             (t) => t.key.toLowerCase() == _selectedCategory!.toLowerCase(),
-            orElse: () => (key: _selectedCategory!, displayName: _selectedCategory!, emoji: '🏷️'),
+            orElse: () => (
+              key: _selectedCategory!,
+              displayName: _selectedCategory!,
+              sampleIngredient: '',
+            ),
           )
         : null;
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: 100), // Clean bottom padding clearing round FAB
+      padding: const EdgeInsets.only(bottom: 104), // Clears round FAB completely
       children: [
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.xs),
 
-        // 2a. Slim "Kitchen health" line: rounded segmented bar with 4dp gaps and ONE sentence below
+        // 2a. Slim expiry summary: segmented bar only when dated items exist + ONE sentence below
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: SizedBox(
-                  height: 6,
-                  child: Row(
-                    children: [
-                      if (expiredC > 0) Expanded(flex: expiredC, child: Container(color: AppColors.expired)),
-                      if (criticalC > 0) ...[
-                        if (expiredC > 0) const SizedBox(width: 4),
-                        Expanded(flex: criticalC, child: Container(color: AppColors.critical)),
+              if (datedTotal > 0) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: SizedBox(
+                    height: 6,
+                    child: Row(
+                      children: [
+                        if (expiredC > 0) Expanded(flex: expiredC, child: Container(color: AppColors.expired)),
+                        if (criticalC > 0) ...[
+                          if (expiredC > 0) const SizedBox(width: 4),
+                          Expanded(flex: criticalC, child: Container(color: AppColors.critical)),
+                        ],
+                        if (highC > 0) ...[
+                          if (expiredC > 0 || criticalC > 0) const SizedBox(width: 4),
+                          Expanded(flex: highC, child: Container(color: AppColors.high)),
+                        ],
+                        if (mediumC > 0) ...[
+                          if (expiredC > 0 || criticalC > 0 || highC > 0) const SizedBox(width: 4),
+                          Expanded(flex: mediumC, child: Container(color: AppColors.medium)),
+                        ],
+                        if (lowC > 0) ...[
+                          if (expiredC > 0 || criticalC > 0 || highC > 0 || mediumC > 0) const SizedBox(width: 4),
+                          Expanded(flex: lowC, child: Container(color: AppColors.low)),
+                        ],
                       ],
-                      if (highC > 0) ...[
-                        if (expiredC > 0 || criticalC > 0) const SizedBox(width: 4),
-                        Expanded(flex: highC, child: Container(color: AppColors.high)),
-                      ],
-                      if (mediumC > 0) ...[
-                        if (expiredC > 0 || criticalC > 0 || highC > 0) const SizedBox(width: 4),
-                        Expanded(flex: mediumC, child: Container(color: AppColors.medium)),
-                      ],
-                      if (fineC > 0) ...[
-                        if (expiredC > 0 || criticalC > 0 || highC > 0 || mediumC > 0) const SizedBox(width: 4),
-                        Expanded(flex: fineC, child: Container(color: AppColors.low)),
-                      ],
-                      if (allItems.isEmpty)
-                        Expanded(child: Container(color: Theme.of(context).colorScheme.surfaceContainerHighest)),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
+                const SizedBox(height: 6),
+              ],
               Text(
-                healthSentence,
+                statusSentence,
                 style: text.bodySmall?.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w500),
               ),
             ],
@@ -965,34 +960,43 @@ class _KitchenPageState extends State<KitchenPage> {
         ),
         const SizedBox(height: AppSpacing.sm),
 
-        // 2b. ONE horizontal chip row for zones: All, Fridge, Freezer, Pantry with real icon and count
+        // 2b. Four equal-width zone pills in one row (no cut-off Pantry)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildZoneChip('All', Icons.all_inbox_rounded, allItems.length),
-                const SizedBox(width: AppSpacing.xs),
-                _buildZoneChip(
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildZoneChip(
+                  'All',
+                  Icons.all_inbox_rounded,
+                  allItems.length,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: _buildZoneChip(
                   'Fridge',
                   Icons.kitchen_rounded,
                   allItems.where((i) => i.storage == StorageLocation.fridge).length,
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                _buildZoneChip(
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: _buildZoneChip(
                   'Freezer',
                   Icons.ac_unit_rounded,
                   allItems.where((i) => i.storage == StorageLocation.freezer).length,
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                _buildZoneChip(
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: _buildZoneChip(
                   'Pantry',
                   Icons.inventory_2_rounded,
                   allItems.where((i) => i.storage == StorageLocation.pantry).length,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
 
@@ -1004,7 +1008,9 @@ class _KitchenPageState extends State<KitchenPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: InputChip(
-                avatar: Text(activeTab.emoji),
+                avatar: activeTab.sampleIngredient.isEmpty
+                    ? const Icon(Icons.label_outline_rounded, size: 18)
+                    : IngredientVisual(name: activeTab.sampleIngredient, size: 20),
                 label: Text(activeTab.displayName, style: AppTypography.chipLabel),
                 onDeleted: () => setState(() => _selectedCategory = null),
                 deleteIconColor: AppColors.inkSoft,
@@ -1012,54 +1018,147 @@ class _KitchenPageState extends State<KitchenPage> {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.xs + 2),
 
-        // 3. Search: Single Material with StadiumBorder, filled with surfaceContainer token, no outline, height 48dp
+        // 3. Search: Travelling gradient border (reduce-motion respected) + StadiumBorder Material
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: SizedBox(
-            height: 48,
-            child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  hintText: 'Search kitchen items...',
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_searchQuery.isNotEmpty)
+          child: _TravellingSearchBorder(
+            child: SizedBox(
+              height: 42,
+              child: Material(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    hintText: 'Search kitchen items',
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_searchQuery.isNotEmpty)
+                          IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          ),
                         IconButton(
-                          icon: const Icon(Icons.clear_rounded, size: 18),
+                          icon: const Icon(Icons.mic_rounded, color: AppColors.orange, size: 20),
                           onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
+                            context.read<VoiceInputBloc>().add(const StartListening());
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceInputPage()));
                           },
                         ),
-                      IconButton(
-                        icon: const Icon(Icons.mic_rounded, color: AppColors.orange, size: 20),
-                        onPressed: () {
-                          context.read<VoiceInputBloc>().add(const StartListening());
-                          Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceInputPage()));
-                        },
-                      ),
-                    ],
+                      ],
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
+                  onChanged: (val) => setState(() => _searchQuery = val),
                 ),
-                onChanged: (val) => setState(() => _searchQuery = val),
               ),
             ),
           ),
         ),
+        if (noDateItems.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xs + 2),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.orange.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: AppColors.orange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final scale = MediaQuery.textScalerOf(context).scale(1.0);
+                  final stackAction = constraints.maxWidth < 290 || scale > 1.25;
+
+                  final actionButton = TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: Size.zero,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 4,
+                      ),
+                      foregroundColor: AppColors.orangeDark,
+                    ),
+                    onPressed: () => _openBulkDateSheet(context, noDateItems),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Set dates', maxLines: 1),
+                    ),
+                  );
+
+                  final label = Text(
+                    '${noDateItems.length} ${noDateItems.length == 1 ? 'item has' : 'items have'} no expiry date',
+                    style: text.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  );
+
+                  if (stackAction) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(
+                                Icons.event_note_rounded,
+                                size: 18,
+                                color: AppColors.orangeDark,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(child: label),
+                          ],
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: actionButton,
+                        ),
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      const Icon(
+                        Icons.event_note_rounded,
+                        size: 18,
+                        color: AppColors.orangeDark,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: label),
+                      actionButton,
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
 
         // Item Cards / Grid
@@ -1092,26 +1191,47 @@ class _KitchenPageState extends State<KitchenPage> {
   Widget _buildZoneChip(String title, IconData icon, int count) {
     final isSel = _selectedStorageTab.toLowerCase() == title.toLowerCase();
     final tokens = context.tokens;
+    final fg = isSel ? AppColors.orangeDark : Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return FilterChip(
-      selected: isSel,
-      showCheckmark: false,
-      avatar: Icon(
-        icon,
-        size: 16,
-        color: isSel ? AppColors.orange : AppColors.inkSoft,
-      ),
-      label: Text('$title ($count)', style: AppTypography.chipLabel),
-      labelStyle: TextStyle(
-        color: isSel ? AppColors.orange : AppColors.inkSoft,
-        fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-      ),
-      selectedColor: AppColors.orange.withValues(alpha: 0.12),
-      side: BorderSide(color: isSel ? AppColors.orange.withValues(alpha: 0.5) : tokens.hairline),
-      onSelected: (_) {
+    return InkWell(
+      onTap: () {
         HapticFeedback.lightImpact();
         setState(() => _selectedStorageTab = title);
       },
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: isSel
+              ? AppColors.orange.withValues(alpha: 0.14)
+              : Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(
+            color: isSel ? AppColors.orange : tokens.hairline,
+          ),
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: fg),
+                const SizedBox(width: 4),
+                Text(
+                  '$title ($count)',
+                  maxLines: 1,
+                  style: AppTypography.chipLabel.copyWith(
+                    color: fg,
+                    fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1120,8 +1240,8 @@ class _KitchenPageState extends State<KitchenPage> {
     final urgency = _urgencyColor(days);
     final timeText = _formatTimeText(days);
     final text = context.text;
-    final showPhoto = _shouldShowPhoto(item);
-    final photo = showPhoto ? _ingredientPhotoCache[item.name] : null;
+    final tokens = context.tokens;
+    final scheme = Theme.of(context).colorScheme;
 
     return Dismissible(
       key: Key(item.id),
@@ -1131,7 +1251,7 @@ class _KitchenPageState extends State<KitchenPage> {
         padding: const EdgeInsets.only(left: AppSpacing.lg),
         decoration: BoxDecoration(
           color: AppColors.low,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         child: const Icon(Icons.check_circle_outline, color: AppColors.white),
       ),
@@ -1140,7 +1260,7 @@ class _KitchenPageState extends State<KitchenPage> {
         padding: const EdgeInsets.only(right: AppSpacing.lg),
         decoration: BoxDecoration(
           color: AppColors.critical,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         child: const Icon(Icons.delete_outline, color: AppColors.white),
       ),
@@ -1151,84 +1271,144 @@ class _KitchenPageState extends State<KitchenPage> {
           _delete(item);
         }
       },
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: context.tokens.hairline),
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: tokens.hairline),
         ),
-        child: IntrinsicHeight(
-          child: Row(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openDetailsSheet(item),
+          child: Stack(
             children: [
-              // 4dp urgency left rail
-              Container(
-                width: 4,
-                decoration: BoxDecoration(
-                  color: urgency,
-                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(AppRadius.md)),
-                ),
+              // Thin status colour edge
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 2.5,
+                child: ColoredBox(color: urgency.withValues(alpha: 0.85)),
               ),
-              Expanded(
-                child: Material(
-                  color: Colors.transparent,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
-                    leading: FreshnessRing(
-                      daysLeft: days,
-                      ingredientName: item.name,
-                      size: 44,
-                      photoUrl: photo,
-                    ),
-                    title: Text(
-                      item.displayName,
-                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(item.storage.icon, size: 14, color: AppColors.inkSoft),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            '${item.quantityLabel} • ${item.storage.displayName}',
-                            style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    trailing: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 112),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              timeText,
-                              style: text.labelMedium?.copyWith(
-                                color: urgency,
-                                fontWeight: FontWeight.bold,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md + 2,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                ),
+                child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final scale = MediaQuery.textScalerOf(context).scale(1.0);
+                        final stackChip = constraints.maxWidth < 300 || scale > 1.25;
+
+                        final Widget statusChip = days == null
+                            ? InkWell(
+                                onTap: () => _openDetailsSheet(item),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.orange.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                                    border: Border.all(
+                                      color: AppColors.orange.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 13,
+                                          color: AppColors.orangeDark,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Add date',
+                                          maxLines: 1,
+                                          style: text.labelSmall?.copyWith(
+                                            color: AppColors.orangeDark,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: urgency.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                                ),
+                                child: Text(
+                                  timeText,
+                                  maxLines: 1,
+                                  style: text.labelSmall?.copyWith(
+                                    color: urgency,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              );
+
+                        return Row(
+                          children: [
+                            IngredientVisual(name: item.name, size: 60),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    item.displayName,
+                                    style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      Icon(item.storage.icon, size: 14, color: scheme.onSurfaceVariant),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          '${item.quantityLabel} • ${item.storage.displayName}',
+                                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (stackChip) ...[
+                                    const SizedBox(height: 6),
+                                    statusChip,
+                                  ],
+                                ],
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.more_vert_rounded),
-                            constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
-                            onPressed: () => _showItemActionSheet(context, item),
-                          ),
-                        ],
-                      ),
+                            if (!stackChip) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              statusChip,
+                            ],
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.more_vert_rounded),
+                              constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
+                              onPressed: () => _showItemActionSheet(context, item),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                    onTap: () => _openDetailsSheet(item),
                   ),
-                ),
-              ),
             ],
           ),
         ),
@@ -1247,7 +1427,7 @@ class _KitchenPageState extends State<KitchenPage> {
         }
 
         return Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: 100),
+          padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, bottom: 104),
           child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -1262,10 +1442,8 @@ class _KitchenPageState extends State<KitchenPage> {
               final item = items[idx];
               final days = item.daysLeft(today: today);
               final urgency = _urgencyColor(days);
-              final timeText = _formatTimeText(days);
+              final timeText = days == null ? 'Add date' : _formatTimeText(days);
               final text = context.text;
-              final showPhoto = _shouldShowPhoto(item);
-              final photo = showPhoto ? _ingredientPhotoCache[item.name] : null;
 
               return GestureDetector(
                 onTap: () => _openDetailsSheet(item),
@@ -1304,7 +1482,6 @@ class _KitchenPageState extends State<KitchenPage> {
                                   daysLeft: days,
                                   ingredientName: item.name,
                                   size: 52,
-                                  photoUrl: photo,
                                 ),
                               ),
                               // Small urgency dot on top-left corner
@@ -1411,10 +1588,10 @@ class _KitchenPageState extends State<KitchenPage> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.xs, bottom: 100),
+            padding: const EdgeInsets.only(left: AppSpacing.lg, right: AppSpacing.lg, top: AppSpacing.xs, bottom: 96),
             children: [
               if (expired.isNotEmpty)
-                _buildTimelineSection(context, 'Expired', 'Past freshness date', expired, today, AppColors.expired),
+                _buildTimelineSection(context, 'Expired', 'Past expiry date', expired, today, AppColors.expired),
               if (todayItems.isNotEmpty)
                 _buildTimelineSection(context, 'Today', 'Expires by end of day', todayItems, today, AppColors.critical),
               if (tomorrowItems.isNotEmpty)
@@ -1522,7 +1699,6 @@ class _KitchenPageState extends State<KitchenPage> {
             daysLeft: days,
             ingredientName: item.name,
             size: 38,
-            photoUrl: _shouldShowPhoto(item) ? _ingredientPhotoCache[item.name] : null,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -1578,5 +1754,341 @@ class _KitchenPageState extends State<KitchenPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _openBulkDateSheet(
+    BuildContext context,
+    List<Ingredient> noDateItems,
+  ) async {
+    final cubit = context.read<InventoryCubit>();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+      ),
+      builder: (_) => _BulkExpirySheet(
+        items: noDateItems,
+        onApply: (updates) async {
+          for (final item in updates) {
+            await cubit.update(item);
+          }
+        },
+      ),
+    );
+  }
+}
+
+class _BulkExpirySheet extends StatefulWidget {
+  const _BulkExpirySheet({
+    required this.items,
+    required this.onApply,
+  });
+
+  final List<Ingredient> items;
+  final Future<void> Function(List<Ingredient> updatedItems) onApply;
+
+  @override
+  State<_BulkExpirySheet> createState() => _BulkExpirySheetState();
+}
+
+class _BulkExpirySheetState extends State<_BulkExpirySheet> {
+  final Map<String, int> _selectedDaysById = {};
+  bool _saving = false;
+
+  static const _quickOptions = <(String label, int days)>[
+    ('Today', 0),
+    ('Tomorrow', 1),
+    ('+3 days', 3),
+    ('+1 week', 7),
+  ];
+
+  Future<void> _apply() async {
+    if (_saving || _selectedDaysById.isEmpty) return;
+    setState(() => _saving = true);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final updates = <Ingredient>[];
+    for (final item in widget.items) {
+      final days = _selectedDaysById[item.id];
+      if (days != null) {
+        updates.add(
+          item.copyWith(expiryDate: () => today.add(Duration(days: days))),
+        );
+      }
+    }
+    await widget.onApply(updates);
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = context.text;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.82;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.outlineVariant,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Set expiry dates', style: text.titleMedium),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Pick quick dates for items without an expiry date',
+                        style: text.bodySmall?.copyWith(color: AppColors.inkSoft),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              itemCount: widget.items.length,
+              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+              itemBuilder: (context, index) {
+                final item = widget.items[index];
+                final selectedDays = _selectedDaysById[item.id];
+                return Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          IngredientVisual(name: item.name, size: 36),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              item.displayName,
+                              style: text.titleSmall,
+                              maxLines: 2,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: _quickOptions.map((opt) {
+                          final isSelected = selectedDays == opt.$2;
+                          return ChoiceChip(
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(opt.$1, maxLines: 1),
+                            ),
+                            selected: isSelected,
+                            onSelected: (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _selectedDaysById[item.id] = opt.$2;
+                                } else {
+                                  _selectedDaysById.remove(item.id);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: AppSizes.minTap,
+                child: FilledButton(
+                  onPressed: _selectedDaysById.isEmpty || _saving ? null : _apply,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.orange,
+                    foregroundColor: AppColors.white,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _selectedDaysById.isEmpty
+                          ? 'Apply'
+                          : 'Apply (${_selectedDaysById.length})',
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TravellingSearchBorder extends StatefulWidget {
+  const _TravellingSearchBorder({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_TravellingSearchBorder> createState() => _TravellingSearchBorderState();
+}
+
+class _TravellingSearchBorderState extends State<_TravellingSearchBorder>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disableAnimations) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_started) {
+      _started = true;
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disableAnimations) {
+      return widget.child;
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return CustomPaint(
+          foregroundPainter: _SearchBorderPainter(
+            progress: _controller.value,
+            isActive: _controller.isAnimating,
+            outlineColor: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          child: child,
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _SearchBorderPainter extends CustomPainter {
+  const _SearchBorderPainter({
+    required this.progress,
+    required this.isActive,
+    required this.outlineColor,
+  });
+
+  final double progress;
+  final bool isActive;
+  final Color outlineColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.75),
+      const Radius.circular(AppRadius.pill),
+    );
+
+    final Paint paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    if (isActive) {
+      paint.shader = SweepGradient(
+        startAngle: 0,
+        endAngle: math.pi * 2,
+        transform: GradientRotation(progress * math.pi * 2),
+        colors: [
+          outlineColor.withValues(alpha: 0.25),
+          AppColors.orange,
+          AppColors.amber,
+          AppColors.lime,
+          outlineColor.withValues(alpha: 0.25),
+        ],
+        stops: const [0.0, 0.25, 0.5, 0.75, 1.0],
+      ).createShader(rect);
+    } else {
+      paint.color = outlineColor.withValues(alpha: 0.45);
+    }
+
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SearchBorderPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.isActive != isActive ||
+        oldDelegate.outlineColor != outlineColor;
   }
 }

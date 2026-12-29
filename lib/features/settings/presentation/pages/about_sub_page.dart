@@ -5,18 +5,19 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_page_scaffold.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../../core/widgets/settings_tile.dart';
+import 'image_credits_sub_page.dart';
 
 class AboutSubPage extends StatelessWidget {
   const AboutSubPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const AppPageScaffold(
+    return AppPageScaffold(
       title: 'About RescueRecipe',
       body: SingleChildScrollView(
         child: Column(
           children: [
-            SettingsSection(
+            const SettingsSection(
               title: 'App Information',
               children: [
                 SettingsTile(
@@ -35,23 +36,28 @@ class AboutSubPage extends StatelessWidget {
               title: 'Third-Party Credits & Data',
               children: [
                 SettingsTile(
-                  icon: Icons.photo_camera_back_outlined,
-                  title: 'Pexels Photos',
-                  subtitle: 'Photos provided by Pexels and contributing photographers.',
+                  icon: Icons.photo_library_outlined,
+                  title: 'Image credits',
+                  subtitle: 'Source pages, authors and licences for bundled photos',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ImageCreditsSubPage(),
+                    ),
+                  ),
                 ),
-                SettingsTile(
+                const SettingsTile(
                   icon: Icons.menu_book_rounded,
                   title: 'Wikipedia & Wikimedia',
-                  subtitle: 'Food descriptions and thumbnails licensed under CC-BY-SA 3.0.',
+                  subtitle: 'Bundled food photos from Wikipedia and Wikimedia Commons.',
                 ),
-                SettingsTile(
+                const SettingsTile(
                   icon: Icons.restaurant_rounded,
                   title: 'TheMealDB',
                   subtitle: 'Open community recipe and ingredient database.',
                 ),
               ],
             ),
-            SettingsSection(
+            const SettingsSection(
               title: 'Important Disclaimer',
               children: [
                 SettingsTile(
@@ -61,9 +67,9 @@ class AboutSubPage extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: AppSpacing.md),
-            ExpiryDisclaimer(),
-            SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.md),
+            const ExpiryDisclaimer(),
+            const SizedBox(height: AppSpacing.xl),
           ],
         ),
       ),

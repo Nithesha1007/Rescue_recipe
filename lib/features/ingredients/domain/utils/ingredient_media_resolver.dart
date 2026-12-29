@@ -51,13 +51,21 @@ class IngredientMediaResolver {
   }) async {
     final slug = slugFor(ingredientName);
     if (slug.isEmpty) return null;
-    final path = 'assets/ingredients/$slug.webp';
-    try {
-      await (bundle ?? rootBundle).load(path);
-      return path;
-    } catch (_) {
-      return null;
+    final loader = bundle ?? rootBundle;
+    for (final path in [
+      'assets/ingredients/$slug.png',
+      'assets/ingredients/$slug.webp',
+      'assets/ingredients/$slug.jpg',
+      'assets/images/ingredients/$slug.png',
+      'assets/images/ingredients/$slug.webp',
+      'assets/images/ingredients/$slug.jpg',
+    ]) {
+      try {
+        await loader.load(path);
+        return path;
+      } catch (_) {}
     }
+    return null;
   }
 
   static Future<IngredientMediaResult> resolve(
@@ -65,31 +73,15 @@ class IngredientMediaResolver {
     AssetBundle? bundle,
     MediaResolver? mediaResolver,
   }) async {
-    // 1. Bundled cutout asset
+    // 1. Bundled local asset
     final asset = await findBundledCutoutAsset(ingredientName, bundle: bundle);
     if (asset != null) {
       return IngredientMediaResult(
-        kind: IngredientMediaKind.alphaCutout,
+        kind: asset.endsWith('.jpg')
+            ? IngredientMediaKind.whiteCutout
+            : IngredientMediaKind.alphaCutout,
         assetPath: asset,
       );
-    }
-
-    // 2. Cache -> Pexels -> Wikipedia -> TheMealDB via MediaResolver
-    final resolver =
-        mediaResolver ?? (sl.isRegistered<MediaResolver>() ? sl<MediaResolver>() : null);
-    if (resolver != null) {
-      try {
-        final res = await resolver.resolveIngredientMedia(
-          ingredientName: ingredientName,
-        );
-        if (res != null && res.url.isNotEmpty) {
-          return IngredientMediaResult(
-            kind: IngredientMediaKind.photo,
-            networkUrl: res.url,
-            creditText: res.creditText,
-          );
-        }
-      } catch (_) {}
     }
 
     return const IngredientMediaResult(kind: IngredientMediaKind.emoji);

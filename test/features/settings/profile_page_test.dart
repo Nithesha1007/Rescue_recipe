@@ -209,11 +209,14 @@ void main() {
 
     expect(find.text('Local profile, data stays on this phone'), findsOneWidget);
     expect(find.text('FOOD AND COOKING'), findsOneWidget);
+    expect(find.text('HOUSEHOLD'), findsOneWidget);
     expect(find.text('VOICE AND LANGUAGE'), findsOneWidget);
     expect(find.text('ALERTS AND DISPLAY'), findsOneWidget);
-    expect(find.text('AI AND DATA'), findsOneWidget);
-    expect(find.text('HELP AND ABOUT'), findsOneWidget);
-    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('DATA AND PRIVACY'), findsOneWidget);
+    expect(find.text('AI AND CONNECTION'), findsOneWidget);
+    expect(find.text('ABOUT'), findsOneWidget);
+    expect(find.text('2 people, 2 servings'), findsOneWidget);
+    expect(find.text('Light'), findsWidgets);
 
     // No sign-in or log out wording anywhere
     expect(find.text('Log Out'), findsNothing);
@@ -224,10 +227,10 @@ void main() {
     expect(find.byType(SettingsTile), findsWidgets);
   });
 
-  testWidgets('renders cleanly at 320dp, 360dp, 411dp with textScale 1.0 & 1.2, dark mode, and inline trailing at 360dp',
+  testWidgets('renders cleanly at 320dp, 360dp, 411dp with textScale 1.0, 1.2 & 2.0, dark mode, no ellipsis, and inline trailing at 360dp',
       (tester) async {
     for (final width in [320.0, 360.0, 411.0]) {
-      for (final scale in [1.0, 1.2]) {
+      for (final scale in [1.0, 1.2, 2.0]) {
         tester.view.physicalSize = Size(width, 640);
         tester.view.devicePixelRatio = 1.0;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -235,12 +238,26 @@ void main() {
         await tester.pumpWidget(buildTestWidget(theme: AppTheme.dark()));
         await tester.pumpAndSettle();
 
-        expect(find.text('Add your name'), findsOneWidget);
+        expect(find.text('Add your name'), findsWidgets);
         expect(find.text('Read-aloud speed'), findsOneWidget);
+        expect(find.text('Skill and spice'), findsOneWidget);
+        expect(find.text('Cooking guide language'), findsOneWidget);
+        expect(find.text('Household and portions'), findsOneWidget);
         expect(tester.takeException(), isNull,
             reason: 'Profile overflow at width=$width scale=$scale');
 
-        if (width >= 360) {
+        final texts = tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(ProfilePage),
+            matching: find.byType(Text),
+          ),
+        );
+        for (final t in texts) {
+          expect(t.overflow, isNot(TextOverflow.ellipsis),
+              reason: 'Unexpected ellipsis on "${t.data}"');
+        }
+
+        if (width >= 360 && scale <= 1.2) {
           // Verify Diet title and its value pill ('None') sit inline on the same row
           final dietRect = tester.getRect(find.text('Diet'));
           final valueRect = tester.getRect(find.text('None').first);
@@ -265,6 +282,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Diet picker
+    await tester.scrollUntilVisible(find.text('Diet'), 200);
     await tester.tap(find.text('Diet'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Vegan'));
@@ -273,6 +291,7 @@ void main() {
     expect(settingsRepo.preferences.diet, DietTag.vegan);
 
     // 2. Cuisine picker
+    await tester.scrollUntilVisible(find.text('Cuisine'), 200);
     await tester.tap(find.text('Cuisine'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('South Indian'));
@@ -281,6 +300,7 @@ void main() {
     expect(settingsRepo.preferences.cuisine, CuisineTag.southIndian);
 
     // 3. Allergies picker
+    await tester.scrollUntilVisible(find.text('Allergies'), 200);
     await tester.tap(find.text('Allergies'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Peanuts'));
@@ -289,6 +309,7 @@ void main() {
     expect(settingsRepo.preferences.allergens, contains('Peanuts'));
 
     // 4. Skill and spice picker
+    await tester.scrollUntilVisible(find.text('Skill and spice'), 200);
     await tester.tap(find.text('Skill and spice'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Expert'));
@@ -306,8 +327,8 @@ void main() {
     expect(settingsRepo.preferences.householdSize, 3);
 
     // 6. App language picker
-    await tester.scrollUntilVisible(find.text('App language'), 200);
-    await tester.tap(find.text('App language'));
+    await tester.scrollUntilVisible(find.text('App language').last, 200);
+    await tester.tap(find.text('App language').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('தமிழ்'));
     await tester.tap(find.text('Done'));
@@ -315,8 +336,8 @@ void main() {
     expect(settingsRepo.preferences.appLanguage, AppLanguage.ta);
 
     // 7. Voice input picker
-    await tester.scrollUntilVisible(find.text('Voice input'), 200);
-    await tester.tap(find.text('Voice input'));
+    await tester.scrollUntilVisible(find.text('Voice input').last, 200);
+    await tester.tap(find.text('Voice input').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hindi'));
     await tester.tap(find.text('Done'));
@@ -342,8 +363,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // 10. Appearance picker
-    await tester.scrollUntilVisible(find.text('Appearance'), 200);
-    await tester.tap(find.text('Appearance'));
+    await tester.scrollUntilVisible(find.text('Appearance').last, 200);
+    await tester.tap(find.text('Appearance').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
     await tester.tap(find.text('Done'));

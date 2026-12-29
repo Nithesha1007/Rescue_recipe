@@ -14,6 +14,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/icon_badge.dart';
 import '../../../../core/widgets/priority_chip.dart';
+import '../../../../core/widgets/staggered_entry.dart';
 import '../../../recipes/domain/entities/ranked_recipe.dart';
 import '../../../recipes/domain/services/media_resolver.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_cubit.dart';
@@ -297,230 +298,234 @@ class _IngredientDetailsSheetState extends State<IngredientDetailsSheet> {
                       AppSpacing.xl,
                     ),
                     children: [
-                      // 1. Hero Media (photo / cutout / emoji, NO status badge on top)
-                      _DetailsHeroMedia(
-                        media: _media,
-                        emoji: emoji,
-                        categoryTint: _categoryTint(category),
-                        hairline: tokens.hairline,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // 2. Title row + status chip + storage chip
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          Text(
-                            _current.displayName,
-                            style: AppTypography.onboardingTitle.copyWith(
-                              color: scheme.onSurface,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          PriorityChip(
-                            priority: priority,
-                            label: _statusLabel(daysLeft),
-                            dense: true,
-                          ),
-                          _StorageChip(storage: _current.storage),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.category_outlined,
-                            size: AppSizes.detailsFactIcon,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Expanded(
-                            child: Text(
+                      // 1. Hero Media with gradient, name and category overlaid
+                      StaggeredEntry(
+                        index: 0,
+                        child: _DetailsHeroMedia(
+                          media: _media,
+                          emoji: emoji,
+                          title: _current.displayName,
+                          subtitle:
                               '${category.displayName} • ${_current.storage.displayName}',
-                              style: text.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                          categoryTint: _categoryTint(category),
+                          hairline: tokens.hairline,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
 
-                      // 3. Expiry Panel (No date -> glass tracking card; Has date -> radial ring)
-                      if (daysLeft == null)
-                        _StartTrackingPanel(
-                          pendingDate: _pendingExpiryDate,
-                          typicalShelfDays: typicalShelfDays,
-                          onSelectPendingDate: (date) {
-                            setState(() => _pendingExpiryDate = date);
-                          },
-                          onPickDate: () async {
-                            final now = DateTime.now();
-                            final today = DateTime(now.year, now.month, now.day);
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _pendingExpiryDate ?? today,
-                              firstDate: today.subtract(const Duration(days: 30)),
-                              lastDate: today.add(const Duration(days: 365)),
-                            );
-                            if (picked != null && mounted) {
-                              setState(() => _pendingExpiryDate = picked);
-                            }
-                          },
-                          onSavePendingDate: () {
-                            if (_pendingExpiryDate != null) {
-                              _applyExpiryDate(_pendingExpiryDate);
-                            }
-                          },
-                        )
-                      else
-                        _CountdownExpiryPanel(
-                          daysLeft: daysLeft,
-                          expiryDate: _current.expiryDate!,
-                          priorityColor: priorityColor,
-                          onChangeDate: _pickAndApplyExpiryDate,
+                      // 2. Status + Storage row
+                      StaggeredEntry(
+                        index: 1,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            PriorityChip(
+                              priority: priority,
+                              label: _statusLabel(daysLeft),
+                              dense: true,
+                            ),
+                            _StorageChip(storage: _current.storage),
+                          ],
                         ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // 3. Expiry Panel (No date -> Start tracking 2x2 grid; Has date -> radial ring)
+                      StaggeredEntry(
+                        index: 2,
+                        child: daysLeft == null
+                            ? _StartTrackingPanel(
+                                pendingDate: _pendingExpiryDate,
+                                typicalShelfDays: typicalShelfDays,
+                                onSelectPendingDate: (date) {
+                                  setState(() => _pendingExpiryDate = date);
+                                },
+                                onPickDate: () async {
+                                  final now = DateTime.now();
+                                  final today =
+                                      DateTime(now.year, now.month, now.day);
+                                  final picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: _pendingExpiryDate ?? today,
+                                    firstDate:
+                                        today.subtract(const Duration(days: 30)),
+                                    lastDate: today.add(const Duration(days: 365)),
+                                  );
+                                  if (picked != null && mounted) {
+                                    setState(() => _pendingExpiryDate = picked);
+                                  }
+                                },
+                                onSavePendingDate: () {
+                                  if (_pendingExpiryDate != null) {
+                                    _applyExpiryDate(_pendingExpiryDate);
+                                  }
+                                },
+                              )
+                            : _CountdownExpiryPanel(
+                                daysLeft: daysLeft,
+                                expiryDate: _current.expiryDate!,
+                                priorityColor: priorityColor,
+                                onChangeDate: _pickAndApplyExpiryDate,
+                              ),
+                      ),
 
                       // Context banner for dated items
                       if (daysLeft != null) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        _PriorityContextBanner(
-                          priority: priority,
-                          matchingRecipes: matchingRecipes,
-                          onCookTopRecipe: matchingRecipes.isEmpty
-                              ? null
-                              : () {
-                                  Navigator.pop(context);
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => RecipeDetailPage(
-                                        rankedRecipe: matchingRecipes.first,
+                        StaggeredEntry(
+                          index: 3,
+                          child: _PriorityContextBanner(
+                            priority: priority,
+                            matchingRecipes: matchingRecipes,
+                            onCookTopRecipe: matchingRecipes.isEmpty
+                                ? null
+                                : () {
+                                    Navigator.pop(context);
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => RecipeDetailPage(
+                                          rankedRecipe: matchingRecipes.first,
+                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
+                                    );
+                                  },
+                          ),
                         ),
                       ],
                       const SizedBox(height: AppSpacing.md),
 
-                      // 4. Facts 2x2 grid
-                      _FactsGrid(
-                        quantity: qtyStr,
-                        expiry: _current.expiryDate != null
-                            ? '${_current.expiryDate!.day}/${_current.expiryDate!.month}/${_current.expiryDate!.year}'
-                            : 'Not set',
-                        expiryCritical: daysLeft != null && daysLeft <= 2,
-                        storage: _current.storage.displayName,
-                        storageIcon: _current.storage.icon,
-                        addedOn:
-                            '${_current.addedAt.day}/${_current.addedAt.month}/${_current.addedAt.year}',
+                      // 4. Quantity, Expiry, Storage, Added on as ONE compact info card
+                      StaggeredEntry(
+                        index: 4,
+                        child: _FactsGrid(
+                          quantity: qtyStr,
+                          expiry: _current.expiryDate != null
+                              ? '${_current.expiryDate!.day}/${_current.expiryDate!.month}/${_current.expiryDate!.year}'
+                              : 'Not set',
+                          expiryCritical: daysLeft != null && daysLeft <= 2,
+                          storage: _current.storage.displayName,
+                          storageIcon: _current.storage.icon,
+                          addedOn:
+                              '${_current.addedAt.day}/${_current.addedAt.month}/${_current.addedAt.year}',
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
 
                       // 5. Quick use stepper (numeric quantity > 1)
                       if (_current.quantity != null && _current.quantity! > 1) ...[
-                        _QuickUseStepper(
-                          usedAmount: _usedAmount,
-                          totalQuantity: _current.quantity!,
-                          unit: _resolvedUnit,
-                          onDecrement: _usedAmount > 0.5
-                              ? () => setState(() => _usedAmount -= 0.5)
-                              : null,
-                          onIncrement: _usedAmount < _current.quantity!
-                              ? () => setState(() => _usedAmount += 0.5)
-                              : null,
-                          onUpdate: _updateQuantityRemaining,
+                        StaggeredEntry(
+                          index: 5,
+                          child: _QuickUseStepper(
+                            usedAmount: _usedAmount,
+                            totalQuantity: _current.quantity!,
+                            unit: _resolvedUnit,
+                            onDecrement: _usedAmount > 0.5
+                                ? () => setState(() => _usedAmount -= 0.5)
+                                : null,
+                            onIncrement: _usedAmount < _current.quantity!
+                                ? () => setState(() => _usedAmount += 0.5)
+                                : null,
+                            onUpdate: _updateQuantityRemaining,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                       ],
 
                       // 6. Actions
-                      AppButton(
-                        label: 'Find recipes',
-                        icon: Icons.soup_kitchen_rounded,
-                        variant: AppButtonVariant.filled,
-                        expand: true,
-                        onPressed: () {
-                          Navigator.pop(context);
-                          widget.onFindRecipes();
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _ActionTileButton(
-                              icon: Icons.check_circle_outline_rounded,
-                              label: 'Mark used',
+                      StaggeredEntry(
+                        index: 6,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppButton(
+                              label: 'Find recipes',
+                              icon: Icons.soup_kitchen_rounded,
+                              variant: AppButtonVariant.filled,
+                              expand: true,
                               onPressed: () {
-                                context
-                                    .read<InventoryCubit>()
-                                    .markUsed(_current.id);
                                 Navigator.pop(context);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Marked ${_current.displayName} as used!',
-                                    ),
+                                widget.onFindRecipes();
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _ActionTileButton(
+                                    icon: Icons.check_circle_outline_rounded,
+                                    label: 'Mark used',
+                                    onPressed: () {
+                                      context
+                                          .read<InventoryCubit>()
+                                          .markUsed(_current.id);
+                                      Navigator.pop(context);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Marked ${_current.displayName} as used!',
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: _ActionTileButton(
-                              icon: Icons.edit_outlined,
-                              label: 'Edit',
-                              onPressed: () {
-                                final cubit = context.read<InventoryCubit>();
-                                Navigator.pop(context);
-                                IngredientFormSheet.show(
-                                  context,
-                                  initial: _current,
-                                ).then((updated) {
-                                  if (updated != null) {
-                                    cubit.update(updated);
-                                  }
-                                });
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: _ActionTileButton(
-                              icon: Icons.delete_outline_rounded,
-                              label: 'Delete',
-                              isDestructive: true,
-                              onPressed: () {
-                                final deleted = _current;
-                                final cubit = context.read<InventoryCubit>();
-                                final messenger =
-                                    ScaffoldMessenger.of(context);
-                                cubit.delete(deleted.id);
-                                Navigator.pop(context);
-                                messenger.hideCurrentSnackBar();
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content:
-                                        Text('Deleted ${deleted.displayName}'),
-                                    action: SnackBarAction(
-                                      label: 'Undo',
-                                      onPressed: () => cubit.add(deleted),
-                                    ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: _ActionTileButton(
+                                    icon: Icons.edit_outlined,
+                                    label: 'Edit',
+                                    onPressed: () {
+                                      final cubit =
+                                          context.read<InventoryCubit>();
+                                      Navigator.pop(context);
+                                      IngredientFormSheet.show(
+                                        context,
+                                        initial: _current,
+                                      ).then((updated) {
+                                        if (updated != null) {
+                                          cubit.update(updated);
+                                        }
+                                      });
+                                    },
                                   ),
-                                );
-                              },
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: _ActionTileButton(
+                                    icon: Icons.delete_outline_rounded,
+                                    label: 'Delete',
+                                    isDestructive: true,
+                                    onPressed: () {
+                                      final deleted = _current;
+                                      final cubit =
+                                          context.read<InventoryCubit>();
+                                      final messenger =
+                                          ScaffoldMessenger.of(context);
+                                      cubit.delete(deleted.id);
+                                      Navigator.pop(context);
+                                      messenger.hideCurrentSnackBar();
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                              'Deleted ${deleted.displayName}'),
+                                          action: SnackBarAction(
+                                            label: 'Undo',
+                                            onPressed: () =>
+                                                cubit.add(deleted),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
 
                       // 7. "Recipes with this item"
@@ -606,75 +611,122 @@ class _DetailsHeroMedia extends StatelessWidget {
   const _DetailsHeroMedia({
     required this.media,
     required this.emoji,
+    required this.title,
+    required this.subtitle,
     required this.categoryTint,
     required this.hairline,
   });
 
   final IngredientMediaResult media;
   final String emoji;
+  final String title;
+  final String subtitle;
   final Color categoryTint;
   final Color hairline;
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppSizes.detailsHeroRadius);
+    final text = Theme.of(context).textTheme;
 
-    // Mode 1: Real landscape photo (16:10, scrim, credit line, no status badge)
-    if (media.kind == IngredientMediaKind.photo && media.networkUrl != null) {
+    Widget wrapWithOverlay(Widget mediaChild, {String? credit}) {
       return ClipRRect(
         borderRadius: radius,
-        child: AspectRatio(
-          aspectRatio: 16 / 10,
+        child: SizedBox(
+          height: AppSizes.detailsHeaderHeight,
+          width: double.infinity,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              CachedNetworkImage(
-                imageUrl: media.networkUrl!,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => _RadialPanel(
-                  tint: categoryTint,
-                  hairline: hairline,
-                  child: Center(
-                    child: Text(emoji, style: AppTypography.displayEmoji),
-                  ),
-                ),
-                errorWidget: (_, __, ___) => _RadialPanel(
-                  tint: categoryTint,
-                  hairline: hairline,
-                  child: Center(
-                    child: Text(emoji, style: AppTypography.displayEmoji),
-                  ),
-                ),
-              ),
+              mediaChild,
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: const [0.55, 1.0],
+                    stops: const [0.35, 1.0],
                     colors: [
                       Colors.transparent,
-                      AppColors.ink.withValues(alpha: 0.35),
+                      AppColors.ink.withValues(alpha: 0.72),
                     ],
                   ),
                 ),
               ),
-              if (media.creditText != null)
+              Positioned(
+                left: AppSpacing.md,
+                right: AppSpacing.md,
+                bottom: AppSpacing.md,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.onboardingTitle.copyWith(
+                        color: AppColors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: text.bodySmall?.copyWith(
+                        color: AppColors.white.withValues(alpha: 0.9),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (credit != null)
                 Positioned(
                   right: AppSpacing.md,
-                  bottom: AppSpacing.sm,
-                  child: Text(
-                    media.creditText!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.cardFine.copyWith(
-                      color: AppColors.white,
+                  top: AppSpacing.sm,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.black45,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      credit,
+                      maxLines: 1,
+                      style: AppTypography.cardFine.copyWith(
+                        color: AppColors.white,
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
         ),
+      );
+    }
+
+    // Mode 1: Real landscape photo
+    if (media.kind == IngredientMediaKind.photo && media.networkUrl != null) {
+      return wrapWithOverlay(
+        CachedNetworkImage(
+          imageUrl: media.networkUrl!,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => _RadialPanel(
+            tint: categoryTint,
+            hairline: hairline,
+            child: Center(
+              child: Text(emoji, style: AppTypography.displayEmoji),
+            ),
+          ),
+          errorWidget: (_, __, ___) => _RadialPanel(
+            tint: categoryTint,
+            hairline: hairline,
+            child: Center(
+              child: Text(emoji, style: AppTypography.displayEmoji),
+            ),
+          ),
+        ),
+        credit: media.creditText,
       );
     }
 
@@ -702,40 +754,44 @@ class _DetailsHeroMedia extends StatelessWidget {
               ? _MultiplyBlend(key: const Key('cutout_multiply'), child: cutoutImg)
               : cutoutImg;
 
-      return _RadialPanel(
-        tint: categoryTint,
-        hairline: hairline,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              bottom: 14,
-              child: Container(
-                width: 96,
-                height: 14,
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.all(Radius.elliptical(48, 7)),
-                  gradient: RadialGradient(
-                    colors: [
-                      AppColors.ink.withValues(alpha: 0.18),
-                      Colors.transparent,
-                    ],
+      return wrapWithOverlay(
+        _RadialPanel(
+          tint: categoryTint,
+          hairline: hairline,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                bottom: 14,
+                child: Container(
+                  width: 96,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.all(Radius.elliptical(48, 7)),
+                    gradient: RadialGradient(
+                      colors: [
+                        AppColors.ink.withValues(alpha: 0.18),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            blendedCutout,
-          ],
+              blendedCutout,
+            ],
+          ),
         ),
       );
     }
 
     // Mode 3: Emoji fallback on radial gradient panel
-    return _RadialPanel(
-      tint: categoryTint,
-      hairline: hairline,
-      child: Center(
-        child: Text(emoji, style: AppTypography.displayEmoji),
+    return wrapWithOverlay(
+      _RadialPanel(
+        tint: categoryTint,
+        hairline: hairline,
+        child: Center(
+          child: Text(emoji, style: AppTypography.displayEmoji),
+        ),
       ),
     );
   }
@@ -970,21 +1026,69 @@ class _StartTrackingPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final opt in quickOptions) ...[
-                    _QuickDateTile(
-                      icon: opt.icon,
-                      label: opt.label,
-                      dateLabel: dateFmt.format(opt.date),
-                      selected: _isSameDay(pendingDate, opt.date),
-                      onTap: () => onSelectPendingDate(opt.date),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                  _QuickDateTile(
+            // 2-column grid of date options so nothing is cut off
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickDateTile(
+                    icon: quickOptions[0].icon,
+                    label: quickOptions[0].label,
+                    dateLabel: dateFmt.format(quickOptions[0].date),
+                    selected: _isSameDay(pendingDate, quickOptions[0].date),
+                    onTap: () => onSelectPendingDate(quickOptions[0].date),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _QuickDateTile(
+                    icon: quickOptions[1].icon,
+                    label: quickOptions[1].label,
+                    dateLabel: dateFmt.format(quickOptions[1].date),
+                    selected: _isSameDay(pendingDate, quickOptions[1].date),
+                    onTap: () => onSelectPendingDate(quickOptions[1].date),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickDateTile(
+                    icon: quickOptions[2].icon,
+                    label: quickOptions[2].label,
+                    dateLabel: dateFmt.format(quickOptions[2].date),
+                    selected: _isSameDay(pendingDate, quickOptions[2].date),
+                    onTap: () => onSelectPendingDate(quickOptions[2].date),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _QuickDateTile(
+                    icon: quickOptions[3].icon,
+                    label: quickOptions[3].label,
+                    dateLabel: dateFmt.format(quickOptions[3].date),
+                    selected: _isSameDay(pendingDate, quickOptions[3].date),
+                    onTap: () => onSelectPendingDate(quickOptions[3].date),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickDateTile(
+                    icon: quickOptions[4].icon,
+                    label: quickOptions[4].label,
+                    dateLabel: dateFmt.format(quickOptions[4].date),
+                    selected: _isSameDay(pendingDate, quickOptions[4].date),
+                    onTap: () => onSelectPendingDate(quickOptions[4].date),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _QuickDateTile(
                     icon: Icons.calendar_month_rounded,
                     label: 'Pick date',
                     dateLabel: pendingDate != null &&
@@ -995,22 +1099,49 @@ class _StartTrackingPanel extends StatelessWidget {
                         !quickOptions.any((o) => _isSameDay(pendingDate, o.date)),
                     onTap: onPickDate,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             if (typicalShelfDays != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ActionChip(
-                  avatar: const Icon(Icons.lightbulb_outline_rounded,
-                      size: 16, color: AppColors.orange),
-                  label: Text(
-                    'Typical shelf life: about $typicalShelfDays days (approximate)',
-                    style: text.labelSmall,
+              InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                onTap: () => onSelectPendingDate(
+                  today.add(Duration(days: typicalShelfDays!)),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
                   ),
-                  onPressed: () => onSelectPendingDate(
-                    today.add(Duration(days: typicalShelfDays!)),
+                  decoration: BoxDecoration(
+                    color: AppColors.orange.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: AppColors.orange.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.lightbulb_outline_rounded,
+                          size: 16,
+                          color: AppColors.orange,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Typical shelf life: about $typicalShelfDays days (approximate)',
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1404,55 +1535,59 @@ class _FactsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _FactMiniTile(
-                icon: Icons.inventory_2_outlined,
-                label: 'Quantity',
-                value: quantity,
+    final hairline = context.tokens.hairline;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _FactCell(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Quantity',
+                  value: quantity,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _FactMiniTile(
-                icon: Icons.event_outlined,
-                label: 'Expiry',
-                value: expiry,
-                valueColor: expiryCritical ? AppColors.critical : null,
+              Container(width: 1, height: 54, color: hairline),
+              Expanded(
+                child: _FactCell(
+                  icon: Icons.event_outlined,
+                  label: 'Expiry',
+                  value: expiry,
+                  valueColor: expiryCritical ? AppColors.critical : null,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(
-              child: _FactMiniTile(
-                icon: storageIcon,
-                label: 'Storage',
-                value: storage,
+            ],
+          ),
+          Divider(height: 1, thickness: 1, color: hairline),
+          Row(
+            children: [
+              Expanded(
+                child: _FactCell(
+                  icon: storageIcon,
+                  label: 'Storage',
+                  value: storage,
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _FactMiniTile(
-                icon: Icons.history_rounded,
-                label: 'Added on',
-                value: addedOn,
+              Container(width: 1, height: 54, color: hairline),
+              Expanded(
+                child: _FactCell(
+                  icon: Icons.history_rounded,
+                  label: 'Added on',
+                  value: addedOn,
+                ),
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _FactMiniTile extends StatelessWidget {
-  const _FactMiniTile({
+class _FactCell extends StatelessWidget {
+  const _FactCell({
     required this.icon,
     required this.label,
     required this.value,
@@ -1468,7 +1603,7 @@ class _FactMiniTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return AppCard(
+    return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         children: [
@@ -1489,7 +1624,6 @@ class _FactMiniTile extends StatelessWidget {
                   style: text.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
-                  maxLines: 1,
                 ),
                 Text(
                   value,
@@ -1497,8 +1631,6 @@ class _FactMiniTile extends StatelessWidget {
                     color: valueColor ?? scheme.onSurface,
                     fontWeight: FontWeight.w700,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

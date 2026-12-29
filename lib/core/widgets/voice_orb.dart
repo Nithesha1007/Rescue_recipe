@@ -4,19 +4,24 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Glowing orb with a CustomPainter waveform. [level] (0..1) is the speech
-/// level and only has an effect while [active] is true.
+enum VoiceOrbState { idle, listening, processing }
+
+/// Animated gradient orb with ripple waves that react to mic sound [level] (0..1)
+/// and distinct visual states for [VoiceOrbState.idle], [VoiceOrbState.listening],
+/// and [VoiceOrbState.processing].
 class VoiceOrb extends StatefulWidget {
   const VoiceOrb({
     super.key,
     this.level = 0,
     this.active = false,
+    this.state,
     this.size = AppSizes.orb,
     this.semanticLabel = 'Voice orb',
   });
 
   final double level;
   final bool active;
+  final VoiceOrbState? state;
   final double size;
   final String semanticLabel;
 
@@ -28,7 +33,7 @@ class _VoiceOrbState extends State<VoiceOrb>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 4),
+    duration: const Duration(seconds: 3),
   );
 
   @override
@@ -47,9 +52,18 @@ class _VoiceOrbState extends State<VoiceOrb>
     super.dispose();
   }
 
+  VoiceOrbState get _effectiveState =>
+      widget.state ??
+      (widget.active ? VoiceOrbState.listening : VoiceOrbState.idle);
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final orbState = _effectiveState;
+    final double target = orbState == VoiceOrbState.listening
+        ? widget.level.clamp(0.0, 1.0).toDouble()
+        : (orbState == VoiceOrbState.processing ? 0.5 : 0.0);
+
     return Semantics(
       label: widget.semanticLabel,
       child: ExcludeSemantics(
@@ -59,8 +73,6 @@ class _VoiceOrbState extends State<VoiceOrb>
                 ? constraints.maxWidth
                 : widget.size;
             final double dimension = math.min(widget.size, available);
-            final double target =
-                widget.active ? widget.level.clamp(0.0, 1.0).toDouble() : 0.0;
             return SizedBox.square(
               dimension: dimension,
               child: TweenAnimationBuilder<double>(
@@ -71,6 +83,7 @@ class _VoiceOrbState extends State<VoiceOrb>
                   builder: (context, _) => RepaintBoundary(
                     child: CustomPaint(
                       painter: _OrbPainter(
+                        orbState: orbState,
                         level: level,
                         phase: _controller.value * 2 * math.pi,
                         highlight: tokens.orbHighlight,
@@ -93,6 +106,7 @@ class _VoiceOrbState extends State<VoiceOrb>
 
 class _OrbPainter extends CustomPainter {
   const _OrbPainter({
+    required this.orbState,
     required this.level,
     required this.phase,
     required this.highlight,
@@ -102,6 +116,7 @@ class _OrbPainter extends CustomPainter {
     required this.glow,
   });
 
+  final VoiceOrbState orbState;
   final double level;
   final double phase;
   final Color highlight;
@@ -115,9 +130,12 @@ class _OrbPainter extends CustomPainter {
     final Offset center = size.center(Offset.zero);
     final double unit = size.shortestSide;
     final double breath = 1 + 0.03 * math.sin(phase);
-    final double coreRadius = unit * 0.22 * breath * (1 + 0.1 * level);
+    final double coreRadius = unit *
+        0.22 *
+        breath *
+        (orbState == VoiceOrbState.listening ? (1 + 0.14 * level) : 1.0);
 
-    // Soft outer glow.
+    // Outer radial glow
     final Rect glowRect = Rect.fromCircle(center: center, radius: unit / 2);
     canvas.drawCircle(
       center,
@@ -125,22 +143,42 @@ class _OrbPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: [
-            glow.withValues(alpha: 0.30 + 0.35 * level),
+            (orbState == VoiceOrbState.processing ? AppColors.lime : glow)
+                .withValues(alpha: 0.28 + 0.35 * level),
             glow.withValues(alpha: 0),
           ],
         ).createShader(glowRect),
     );
 
-    // Three waveform rings. Integer multipliers keep the loop seamless.
-    for (int k = 0; k < 3; k++) {
+    // Concentric ripple waves when listening (reacting to sound level)
+    if (orbState == VoiceOrbState.listening) {
+      for (int r = 0; r < 3; r++) {
+        final double progress = ((phase / (2 * math.pi)) + r / 3) % 1.0;
+        final double rippleRadius = coreRadius * (1.15 + progress * (1.05 + 0.45 * level));
+        final double alpha = ((1.0 - progress) * (0.35 + 0.45 * level)).clamp(0.0, 0.8);
+        canvas.drawCircle(
+          center,
+          rippleRadius,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = unit * (0.012 + 0.01 * level)
+            ..color = (r.isEven ? core : accent).withValues(alpha: alpha),
+        );
+      }
+    }
+
+    // Waveform rings (calm in idle, dynamic in listening, swirling in processing)
+    final int ringCount = orbState == VoiceOrbState.idle ? 2 : 3;
+    for (int k = 0; k < ringCount; k++) {
       final int lobes = 4 + k * 2;
       final double direction = k.isEven ? 1.0 : -1.0;
-      final double base = coreRadius * (1.28 + 0.2 * k);
-      final double amplitude =
-          unit * (0.008 + 0.006 * k) + unit * 0.045 * level * (1 - 0.25 * k);
+      final double base = coreRadius * (1.26 + 0.18 * k);
+      final double amplitude = orbState == VoiceOrbState.idle
+          ? unit * 0.005
+          : unit * (0.008 + 0.006 * k) + unit * 0.045 * level * (1 - 0.25 * k);
 
       final Path path = Path();
-      const int steps = 120;
+      const int steps = 100;
       for (int i = 0; i <= steps; i++) {
         final double angle = 2 * math.pi * i / steps;
         final double radius =
@@ -155,24 +193,50 @@ class _OrbPainter extends CustomPainter {
       }
       path.close();
 
+      final Color ringColor = orbState == VoiceOrbState.processing
+          ? (k.isEven ? AppColors.lime : AppColors.forestMid)
+          : (k == 2 ? accent : core);
+
       canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = unit * 0.01
-          ..color = (k == 2 ? accent : core).withValues(alpha: 0.7 - 0.15 * k),
+          ..color = ringColor.withValues(alpha: 0.7 - 0.15 * k),
       );
     }
 
-    // Core sphere.
+    // Processing rotating arc sweep
+    if (orbState == VoiceOrbState.processing) {
+      final Rect arcRect = Rect.fromCircle(center: center, radius: coreRadius * 1.18);
+      canvas.drawArc(
+        arcRect,
+        phase,
+        math.pi * 0.85,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = unit * 0.02
+          ..strokeCap = StrokeCap.round
+          ..color = AppColors.orange,
+      );
+    }
+
+    // Core gradient sphere
     final Rect coreRect = Rect.fromCircle(center: center, radius: coreRadius);
+    final List<Color> sphereColors = switch (orbState) {
+      VoiceOrbState.idle => [highlight, core.withValues(alpha: 0.85), shade],
+      VoiceOrbState.listening => [highlight, core, AppColors.orangeDark],
+      VoiceOrbState.processing => [AppColors.limeSoft, AppColors.lime, AppColors.forest],
+    };
+
     canvas.drawCircle(
       center,
       coreRadius,
       Paint()
         ..shader = RadialGradient(
           center: const Alignment(-0.3, -0.4),
-          colors: [highlight, core, shade],
+          colors: sphereColors,
           stops: const [0, 0.55, 1],
         ).createShader(coreRect),
     );
@@ -180,6 +244,7 @@ class _OrbPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OrbPainter old) =>
+      old.orbState != orbState ||
       old.level != level ||
       old.phase != phase ||
       old.highlight != highlight ||

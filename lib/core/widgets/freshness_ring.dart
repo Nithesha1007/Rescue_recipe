@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../domain/expiry_priority.dart';
 import '../domain/ingredient_emoji.dart';
 import '../theme/app_theme.dart';
+import '../../features/ingredients/presentation/widgets/ingredient_visual.dart';
 
 /// Circular countdown with ingredient emoji in center and animated ring.
 class FreshnessRing extends StatelessWidget {
@@ -113,10 +114,17 @@ class FreshnessRing extends StatelessWidget {
                               child: Text(emoji),
                             ),
                           )
-                        : FittedBox(
-                            fit: BoxFit.contain,
-                            child: Text(emoji),
-                          ),
+                        : (ingredientName != null
+                            ? IngredientVisual(
+                                name: ingredientName!,
+                                size: size * 0.62,
+                                radius: size,
+                                showBorder: false,
+                              )
+                            : FittedBox(
+                                fit: BoxFit.contain,
+                                child: Text(emoji),
+                              )),
                   ),
                 ),
               ),

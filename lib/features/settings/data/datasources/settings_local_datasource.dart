@@ -129,7 +129,7 @@ class SettingsLocalDataSourceImpl implements SettingsLocalDataSource {
         ? cuisinesRaw.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList()
         : <String>[];
 
-    final allowAiIllustration = _preferencesBox.get(_allowAiIllustrationKey, defaultValue: 'false') == 'true';
+    final allowAiIllustration = _preferencesBox.get(_allowAiIllustrationKey, defaultValue: 'true') == 'true';
     final voiceFeedbackEnabled = _preferencesBox.get(_voiceFeedbackEnabledKey, defaultValue: 'true') == 'true';
     final highContrast = _preferencesBox.get(_highContrastKey, defaultValue: 'false') == 'true';
     final reduceMotion = _preferencesBox.get(_reduceMotionKey, defaultValue: 'false') == 'true';

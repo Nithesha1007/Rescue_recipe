@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
-import '../../../../core/domain/ingredient_emoji.dart';
+
 import '../../../../core/domain/ingredient_vocabulary.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../voice/presentation/pages/voice_input_page.dart';
 import '../../domain/entities/ingredient.dart';
 import '../../domain/utils/ingredient_catalog.dart';
+import 'ingredient_visual.dart';
 
-/// Full-height guided Add Ingredient bottom sheet with live preview, autocomplete,
-/// category browse grid, quantity stepper with unit chips, expiry quick chips,
-/// typical shelf life guidance (never auto-applied), and storage location tiles.
+/// Organised Add Ingredient bottom sheet:
+/// - Compact header (selected image, name, close button)
+/// - Sticky search bar + category chips
+/// - 3-column ingredient grid (image + full name, no mid-word breaks)
+/// - Grouped details panel (shown after selection): Quantity (stepper + unit
+///   chips in one scroll row), Expiry (quick chips in one row + date picker),
+///   Storage (Fridge / Freezer / Pantry segmented control)
+/// - Sticky bottom buttons, enabled only after selection
 class AddIngredientSheet extends StatefulWidget {
   const AddIngredientSheet({
     super.key,
@@ -48,7 +55,15 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
   bool _isSaving = false;
 
   static const List<String> _unitChips = [
-    'pcs', 'g', 'kg', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'pack',
+    'pcs',
+    'g',
+    'kg',
+    'ml',
+    'l',
+    'cup',
+    'tbsp',
+    'tsp',
+    'pack',
   ];
 
   @override
@@ -72,10 +87,10 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
       final defaultUnit = IngredientCatalog.getDefaultUnit(text);
       final matchedCategory = IngredientCatalog.getCategory(text);
 
-      // Autocomplete from catalog
       final clean = text.toLowerCase();
       final matches = IngredientCatalog.getIngredientsForCategory(matchedCategory)
-          .where((item) => item.toLowerCase().contains(clean) && item.toLowerCase() != clean)
+          .where((item) =>
+              item.toLowerCase().contains(clean) && item.toLowerCase() != clean)
           .take(4)
           .toList();
 
@@ -142,21 +157,33 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
     }
   }
 
+  String _titleCase(String s) {
+    final trimmed = s.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return trimmed
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final text = theme.textTheme;
     final tokens = context.tokens;
+
     final currentName = _nameController.text.trim();
-    final canonicalDisplay = currentName.isNotEmpty
-        ? IngredientVocabulary.resolve(currentName)
+    final hasSelection = currentName.isNotEmpty;
+    final canonicalDisplay = hasSelection
+        ? _titleCase(IngredientVocabulary.resolve(currentName))
         : 'Add Ingredient';
-    final emoji = IngredientEmoji.get(currentName.isNotEmpty ? currentName : 'food');
-    final shelfLifeDays = currentName.isNotEmpty
+    final shelfLifeDays = hasSelection
         ? IngredientCatalog.getTypicalShelfLifeDays(currentName)
         : null;
-
-    final categoryItems = IngredientCatalog.getIngredientsForCategory(_selectedCategory);
+    final categoryItems =
+        IngredientCatalog.getIngredientsForCategory(_selectedCategory);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.92,
@@ -165,128 +192,97 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+            color: scheme.surface,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
           ),
           child: Column(
             children: [
-              // Sheet Handle
+              // Drag handle
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
                 child: Container(
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.outlineVariant,
+                    color: scheme.outlineVariant,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
               ),
 
-              // Live Preview Card
+              // 1. Compact Header: selected ingredient image, name, close button
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        AppColors.orange.withValues(alpha: 0.08),
-                        theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                      ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    IngredientVisual(
+                      name: hasSelection ? currentName : 'food',
+                      size: 36,
                     ),
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    border: Border.all(color: tokens.hairline),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: tokens.hairline),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(emoji, style: AppTypography.largeEmoji),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              currentName.isNotEmpty
-                                  ? (canonicalDisplay.isNotEmpty
-                                      ? canonicalDisplay[0].toUpperCase() + canonicalDisplay.substring(1)
-                                      : 'Add Ingredient')
-                                  : 'Add Ingredient',
-                              style: text.titleMedium?.copyWith(
-                                fontFamily: AppTypography.headingFont,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${_selectedCategory.emoji} ${_selectedCategory.displayName} • '
-                              '${_hasQuantity ? '$_quantity $_selectedUnit' : 'As needed'} • '
-                              '${_selectedStorage.displayName}',
-                              style: text.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        canonicalDisplay,
+                        style: text.titleLarge?.copyWith(
+                          fontFamily: AppTypography.headingFont,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.of(context).pop(),
-                        tooltip: 'Close',
-                      ),
-                    ],
-                  ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Close',
+                    ),
+                  ],
                 ),
               ),
 
-              const SizedBox(height: AppSpacing.sm),
-
-              // Scrollable Body
-              Expanded(
-                child: ListView(
-                  key: const Key('add_ingredient_form_scroll'),
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+              // 2. Sticky Search Bar + Category Chips
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xs,
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Name Field with Search Icon, Clear button, and Mic button
                     TextField(
                       controller: _nameController,
-                      style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                      style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                       decoration: InputDecoration(
+                        isDense: true,
                         labelText: 'Ingredient name',
                         hintText: 'e.g. Tomatoes, Thakkali, Pyaaz, Milk',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (currentName.isNotEmpty)
+                            if (hasSelection)
                               IconButton(
                                 icon: const Icon(Icons.clear_rounded, size: 20),
                                 onPressed: () => _nameController.clear(),
                                 tooltip: 'Clear',
                               ),
                             IconButton(
-                              icon: const Icon(Icons.mic_rounded, color: AppColors.orange, size: 22),
+                              icon: const Icon(
+                                Icons.mic_rounded,
+                                color: AppColors.orange,
+                                size: 22,
+                              ),
                               onPressed: () {
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (_) => const VoiceInputPage()),
+                                  MaterialPageRoute(
+                                    builder: (_) => const VoiceInputPage(),
+                                  ),
                                 );
                               },
                               tooltip: 'Voice input',
@@ -303,28 +299,35 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(AppRadius.md),
-                          borderSide: const BorderSide(color: AppColors.orange, width: 1.5),
+                          borderSide:
+                              const BorderSide(color: AppColors.orange, width: 1.5),
                         ),
                       ),
                     ),
-
-                    // "Did you mean?" chip
                     if (_didYouMeanSuggestion != null) ...[
                       const SizedBox(height: AppSpacing.xs),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: ActionChip(
-                          avatar: const Icon(Icons.auto_fix_high_rounded, size: 14, color: AppColors.orange),
+                          avatar: const Icon(
+                            Icons.auto_fix_high_rounded,
+                            size: 14,
+                            color: AppColors.orange,
+                          ),
                           label: Text('Did you mean $_didYouMeanSuggestion?'),
-                          labelStyle: text.labelSmall?.copyWith(color: AppColors.orangeDark, fontWeight: FontWeight.bold),
+                          labelStyle: text.labelSmall?.copyWith(
+                            color: AppColors.orangeDark,
+                            fontWeight: FontWeight.bold,
+                          ),
                           backgroundColor: AppColors.orange.withValues(alpha: 0.1),
-                          side: BorderSide(color: AppColors.orange.withValues(alpha: 0.3)),
-                          onPressed: () => _selectIngredient(_didYouMeanSuggestion!),
+                          side: BorderSide(
+                            color: AppColors.orange.withValues(alpha: 0.3),
+                          ),
+                          onPressed: () =>
+                              _selectIngredient(_didYouMeanSuggestion!),
                         ),
                       ),
                     ],
-
-                    // Autocomplete Suggestions Chips
                     if (_autocompleteSuggestions.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.xs),
                       SingleChildScrollView(
@@ -334,10 +337,11 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                             return Padding(
                               padding: const EdgeInsets.only(right: AppSpacing.xs),
                               child: ActionChip(
-                                avatar: Text(IngredientEmoji.get(match), style: AppTypography.cardMicro),
-                                label: Text(match),
+                                avatar: IngredientVisual(name: match, size: 18),
+                                label: Text(_titleCase(match)),
                                 labelStyle: text.labelSmall,
-                                backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                backgroundColor: scheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.5),
                                 side: BorderSide(color: tokens.hairline),
                                 onPressed: () => _selectIngredient(match),
                               ),
@@ -346,314 +350,489 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                         ),
                       ),
                     ],
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Category Browse Header & Emoji Badges
-                    Text(
-                      'Browse Categories',
-                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                    ),
                     const SizedBox(height: AppSpacing.sm),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: IngredientCategory.values.map((cat) {
                           final isSel = _selectedCategory == cat;
+                          final sampleName =
+                              IngredientCatalog.getIngredientsForCategory(cat)
+                                  .first;
                           return Padding(
                             padding: const EdgeInsets.only(right: AppSpacing.sm),
-                            child: InkWell(
-                              onTap: () => setState(() => _selectedCategory = cat),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: isSel
-                                      ? AppColors.orange.withValues(alpha: 0.12)
-                                      : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                                  borderRadius: BorderRadius.circular(AppRadius.md),
-                                  border: Border.all(
-                                    color: isSel ? AppColors.orange : tokens.hairline,
-                                    width: isSel ? 1.5 : 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(cat.emoji, style: text.bodyMedium),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      cat.displayName,
-                                      style: text.labelSmall?.copyWith(
-                                        color: isSel ? AppColors.orangeDark : theme.colorScheme.onSurface,
-                                        fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            child: ChoiceChip(
+                              avatar: IngredientVisual(name: sampleName, size: 18),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(cat.displayName, maxLines: 1),
                               ),
+                              selected: isSel,
+                              selectedColor:
+                                  AppColors.orange.withValues(alpha: 0.14),
+                              side: BorderSide(
+                                color: isSel ? AppColors.orange : tokens.hairline,
+                              ),
+                              labelStyle: text.labelSmall?.copyWith(
+                                color: isSel
+                                    ? AppColors.orangeDark
+                                    : scheme.onSurface,
+                                fontWeight:
+                                    isSel ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                              onSelected: (_) =>
+                                  setState(() => _selectedCategory = cat),
                             ),
                           );
                         }).toList(),
                       ),
                     ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: tokens.hairline),
 
-                    const SizedBox(height: AppSpacing.sm),
+              // 3. Scrollable 3-column Grid + Grouped Details Panel
+              Expanded(
+                child: ListView(
+                  key: const Key('add_ingredient_form_scroll'),
+                  controller: scrollController,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
+                  ),
+                  children: [
+                    // 4-column Grid: big art filling tile + Title Case name below, no inner background
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      itemCount: categoryItems.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        mainAxisSpacing: AppSpacing.sm,
+                        crossAxisSpacing: AppSpacing.xs,
+                        childAspectRatio: 0.78,
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = categoryItems[index];
+                        final isSelected =
+                            currentName.toLowerCase() == item.toLowerCase();
+                        final label = _titleCase(item);
+                        final hasSpace = label.contains(' ');
 
-                    // Selected Category Items: 4-column emoji grid that WRAPS (no horizontal cut-off tiles)
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final itemWidth = (constraints.maxWidth - (AppSpacing.xs * 3)) / 4;
-                        return Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: categoryItems.map((item) {
-                            final itemEmoji = IngredientEmoji.get(item);
-                            final isSelected = currentName.toLowerCase() == item.toLowerCase();
-                            return SizedBox(
-                              width: itemWidth,
-                              child: InkWell(
-                                onTap: () => _selectIngredient(item),
-                                borderRadius: BorderRadius.circular(AppRadius.md),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm, horizontal: 2),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppColors.orange.withValues(alpha: 0.15)
-                                        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                                    borderRadius: BorderRadius.circular(AppRadius.md),
-                                    border: Border.all(
-                                      color: isSelected ? AppColors.orange : tokens.hairline,
-                                      width: isSelected ? 1.5 : 1,
+                        return InkWell(
+                          onTap: () => _selectIngredient(item),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.orange.withValues(alpha: 0.12)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: isSelected
+                                  ? Border.all(
+                                      color: AppColors.orange,
+                                      width: 1.5,
+                                    )
+                                  : null,
+                            ),
+                            child: Stack(
+                              children: [
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Center(
+                                        child: IngredientVisual(
+                                          name: item,
+                                          size: 54,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        final style = text.labelSmall?.copyWith(
+                                          color: isSelected
+                                              ? AppColors.orangeDark
+                                              : scheme.onSurface,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w700
+                                              : FontWeight.w600,
+                                          height: 1.15,
+                                        );
+                                        if (!hasSpace) {
+                                          return FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              label,
+                                              maxLines: 1,
+                                              softWrap: false,
+                                              textAlign: TextAlign.center,
+                                              style: style,
+                                            ),
+                                          );
+                                        }
+                                        return SizedBox(
+                                          width: constraints.maxWidth,
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: ConstrainedBox(
+                                              constraints: BoxConstraints(
+                                                maxWidth: constraints.maxWidth,
+                                              ),
+                                              child: Text(
+                                                label,
+                                                maxLines: 2,
+                                                softWrap: true,
+                                                textAlign: TextAlign.center,
+                                                style: style,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                if (isSelected)
+                                  const Positioned(
+                                    top: 0,
+                                    right: 0,
+                                    child: Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 16,
+                                      color: AppColors.orange,
                                     ),
                                   ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(itemEmoji, style: AppTypography.artEmoji),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        item,
-                                        style: AppTypography.cardMicro,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
+                              ],
+                            ),
+                          ),
                         );
                       },
                     ),
 
-                    const SizedBox(height: AppSpacing.lg),
+                    // 4. Details Panel (shown after selection)
+                    if (hasSelection) ...[
+                      const SizedBox(height: AppSpacing.lg),
 
-                    // Quantity Stepper and Unit Chips
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        Text('Quantity', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                        Text('Specify quantity', style: text.labelSmall),
-                        Switch(
-                          value: _hasQuantity,
-                          onChanged: (val) => setState(() => _hasQuantity = val),
-                        ),
-                      ],
-                    ),
-                    if (_hasQuantity) ...[
-                      Row(
-                        children: [
-                          IconButton.filledTonal(
-                            icon: const Icon(Icons.remove_rounded),
-                            onPressed: _quantity > 0.5 ? () => setState(() => _quantity -= 0.5) : null,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                            child: Text(
-                              _quantity % 1 == 0 ? _quantity.toInt().toString() : _quantity.toStringAsFixed(1),
-                              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          IconButton.filledTonal(
-                            icon: const Icon(Icons.add_rounded),
-                            onPressed: () => setState(() => _quantity += 0.5),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        children: _unitChips.map((u) {
-                          final isSel = _selectedUnit == u;
-                          return ChoiceChip(
-                            label: Text(u),
-                            selected: isSel,
-                            selectedColor: AppColors.orange,
-                            side: BorderSide(color: isSel ? AppColors.orange : tokens.hairline),
-                            labelStyle: TextStyle(
-                              color: isSel ? AppColors.white : theme.colorScheme.onSurface,
-                              fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                            ),
-                            onSelected: (_) => setState(() => _selectedUnit = u),
-                          );
-                        }).toList(),
-                      ),
-                    ],
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Expiry Date Selection
-                    Text('Expiry Date', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
-                          label: const Text('Today'),
-                          side: BorderSide(color: tokens.hairline),
-                          onPressed: () => setState(() => _selectedExpiryDate = DateTime.now()),
-                        ),
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
-                          label: const Text('Tomorrow'),
-                          side: BorderSide(color: tokens.hairline),
-                          onPressed: () => setState(() => _selectedExpiryDate = DateTime.now().add(const Duration(days: 1))),
-                        ),
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
-                          label: const Text('+3 days'),
-                          side: BorderSide(color: tokens.hairline),
-                          onPressed: () => setState(() => _selectedExpiryDate = DateTime.now().add(const Duration(days: 3))),
-                        ),
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
-                          label: const Text('+1 week'),
-                          side: BorderSide(color: tokens.hairline),
-                          onPressed: () => setState(() => _selectedExpiryDate = DateTime.now().add(const Duration(days: 7))),
-                        ),
-                        ActionChip(
-                          avatar: const Icon(Icons.calendar_today_rounded, size: 14),
-                          label: Text(_selectedExpiryDate != null
-                              ? '${_selectedExpiryDate!.day}/${_selectedExpiryDate!.month}'
-                              : 'Pick date'),
-                          side: BorderSide(color: tokens.hairline),
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _selectedExpiryDate ?? DateTime.now(),
-                              firstDate: DateTime.now().subtract(const Duration(days: 7)),
-                              lastDate: DateTime.now().add(const Duration(days: 365)),
-                            );
-                            if (picked != null) {
-                              setState(() => _selectedExpiryDate = picked);
-                            }
-                          },
-                        ),
-                        if (_selectedExpiryDate != null)
-                          ActionChip(
-                            label: const Text('Clear'),
-                            side: BorderSide(color: tokens.hairline),
-                            onPressed: () => setState(() => _selectedExpiryDate = null),
-                          ),
-                      ],
-                    ),
-
-                    // Shelf life advisory chip (tap required, never auto-applied)
-                    if (shelfLifeDays != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: ActionChip(
-                          avatar: const Icon(Icons.lightbulb_outline_rounded, size: 14, color: AppColors.amber),
-                          label: Text('Typical shelf life: about $shelfLifeDays days (approximate)'),
-                          labelStyle: text.labelSmall,
-                          side: BorderSide(color: tokens.hairline),
-                          backgroundColor: AppColors.amber.withValues(alpha: 0.1),
-                          onPressed: () {
-                            setState(() {
-                              _selectedExpiryDate = DateTime.now().add(Duration(days: shelfLifeDays));
-                            });
-                          },
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Storage Location Selection (Matching Kitchen Storage Zone Tiles)
-                    Text('Storage Location', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
-                      children: StorageLocation.values.map((loc) {
-                        final isSel = _selectedStorage == loc;
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: InkWell(
-                              onTap: () => setState(() => _selectedStorage = loc),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: isSel
-                                      ? AppColors.orange.withValues(alpha: 0.12)
-                                      : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                                  borderRadius: BorderRadius.circular(AppRadius.md),
-                                  border: Border.all(
-                                    color: isSel ? AppColors.orange : tokens.hairline,
-                                    width: isSel ? 1.5 : 1,
-                                  ),
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          loc.icon,
-                                          size: 20,
-                                          color: isSel ? AppColors.orange : theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          loc.displayName,
-                                          style: text.labelSmall?.copyWith(
-                                            color: isSel ? AppColors.orangeDark : theme.colorScheme.onSurface,
-                                            fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                          ),
-                                        ),
-                                      ],
+                      // Quantity Section: stepper + unit chips in ONE scroll row
+                      AppCard(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Quantity',
+                                    style: text.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
+                                Text('Specify', style: text.labelSmall),
+                                const SizedBox(width: AppSpacing.xs),
+                                Switch(
+                                  value: _hasQuantity,
+                                  onChanged: (val) =>
+                                      setState(() => _hasQuantity = val),
+                                ),
+                              ],
+                            ),
+                            if (_hasQuantity) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              Row(
+                                children: [
+                                  IconButton.filledTonal(
+                                    icon: const Icon(Icons.remove_rounded),
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 36,
+                                      height: 36,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: _quantity > 0.5
+                                        ? () =>
+                                            setState(() => _quantity -= 0.5)
+                                        : null,
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                    ),
+                                    child: Text(
+                                      _quantity % 1 == 0
+                                          ? _quantity.toInt().toString()
+                                          : _quantity.toStringAsFixed(1),
+                                      style: text.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton.filledTonal(
+                                    icon: const Icon(Icons.add_rounded),
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 36,
+                                      height: 36,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () =>
+                                        setState(() => _quantity += 0.5),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: _unitChips.map((u) {
+                                          final isSel = _selectedUnit == u;
+                                          return Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: AppSpacing.xs,
+                                            ),
+                                            child: ChoiceChip(
+                                              label: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(u, maxLines: 1),
+                                              ),
+                                              selected: isSel,
+                                              selectedColor: AppColors.orange,
+                                              side: BorderSide(
+                                                color: isSel
+                                                    ? AppColors.orange
+                                                    : tokens.hairline,
+                                              ),
+                                              labelStyle: TextStyle(
+                                                color: isSel
+                                                    ? AppColors.white
+                                                    : scheme.onSurface,
+                                                fontWeight: isSel
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                              ),
+                                              onSelected: (_) => setState(
+                                                () => _selectedUnit = u,
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Expiry Section: quick chips in ONE row + date picker
+                      AppCard(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Expiry Date',
+                              style: text.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
+                            const SizedBox(height: AppSpacing.sm),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _expiryChip(
+                                    label: 'Today',
+                                    onTap: () => setState(
+                                      () => _selectedExpiryDate = DateTime.now(),
+                                    ),
+                                  ),
+                                  _expiryChip(
+                                    label: 'Tomorrow',
+                                    onTap: () => setState(
+                                      () => _selectedExpiryDate =
+                                          DateTime.now().add(const Duration(days: 1)),
+                                    ),
+                                  ),
+                                  _expiryChip(
+                                    label: '+3 days',
+                                    onTap: () => setState(
+                                      () => _selectedExpiryDate =
+                                          DateTime.now().add(const Duration(days: 3)),
+                                    ),
+                                  ),
+                                  _expiryChip(
+                                    label: '+1 week',
+                                    onTap: () => setState(
+                                      () => _selectedExpiryDate =
+                                          DateTime.now().add(const Duration(days: 7)),
+                                    ),
+                                  ),
+                                  _expiryChip(
+                                    icon: Icons.calendar_today_rounded,
+                                    label: _selectedExpiryDate != null
+                                        ? '${_selectedExpiryDate!.day}/${_selectedExpiryDate!.month}'
+                                        : 'Pick date',
+                                    onTap: () async {
+                                      final picked = await showDatePicker(
+                                        context: context,
+                                        initialDate:
+                                            _selectedExpiryDate ?? DateTime.now(),
+                                        firstDate: DateTime.now()
+                                            .subtract(const Duration(days: 7)),
+                                        lastDate: DateTime.now()
+                                            .add(const Duration(days: 365)),
+                                      );
+                                      if (picked != null) {
+                                        setState(
+                                          () => _selectedExpiryDate = picked,
+                                        );
+                                      }
+                                    },
+                                  ),
+                                  if (_selectedExpiryDate != null)
+                                    _expiryChip(
+                                      label: 'Clear',
+                                      onTap: () => setState(
+                                        () => _selectedExpiryDate = null,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (shelfLifeDays != null) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: ActionChip(
+                                  avatar: const Icon(
+                                    Icons.lightbulb_outline_rounded,
+                                    size: 14,
+                                    color: AppColors.amber,
+                                  ),
+                                  label: Text(
+                                    'Typical shelf life: about $shelfLifeDays days (approximate)',
+                                  ),
+                                  labelStyle: text.labelSmall,
+                                  side: BorderSide(color: tokens.hairline),
+                                  backgroundColor:
+                                      AppColors.amber.withValues(alpha: 0.1),
+                                  onPressed: () {
+                                    setState(() {
+                                      _selectedExpiryDate = DateTime.now()
+                                          .add(Duration(days: shelfLifeDays));
+                                    });
+                                  },
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
 
-                    const SizedBox(height: AppSpacing.xl),
+                      // Storage Section: Fridge / Freezer / Pantry segmented control
+                      AppCard(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Storage Location',
+                              style: text.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                border: Border.all(color: tokens.hairline),
+                              ),
+                              child: Row(
+                                children: StorageLocation.values.map((loc) {
+                                  final isSel = _selectedStorage == loc;
+                                  return Expanded(
+                                    child: InkWell(
+                                      onTap: () =>
+                                          setState(() => _selectedStorage = loc),
+                                      borderRadius:
+                                          BorderRadius.circular(AppRadius.sm),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: AppSpacing.sm,
+                                          horizontal: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSel
+                                              ? AppColors.orange
+                                              : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.sm,
+                                          ),
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                loc.icon,
+                                                size: 16,
+                                                color: isSel
+                                                    ? AppColors.white
+                                                    : scheme.onSurfaceVariant,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                loc.displayName,
+                                                maxLines: 1,
+                                                style: text.labelSmall?.copyWith(
+                                                  color: isSel
+                                                      ? AppColors.white
+                                                      : scheme.onSurface,
+                                                  fontWeight: isSel
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: AppSpacing.md),
                   ],
                 ),
               ),
 
-              // Sticky Bottom Action Bar
+              // 5. Sticky Bottom Action Bar (enabled only after selection)
               Container(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
+                  color: scheme.surface,
                   border: Border(top: BorderSide(color: tokens.hairline)),
                 ),
                 child: SafeArea(
@@ -664,7 +843,9 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                         child: AppButton(
                           label: 'Add another',
                           variant: AppButtonVariant.outlined,
-                          onPressed: currentName.isNotEmpty && !_isSaving ? () => _submit(true) : null,
+                          onPressed: hasSelection && !_isSaving
+                              ? () => _submit(true)
+                              : null,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.md),
@@ -672,7 +853,9 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
                         child: AppButton(
                           label: 'Add and close',
                           variant: AppButtonVariant.filled,
-                          onPressed: currentName.isNotEmpty && !_isSaving ? () => _submit(false) : null,
+                          onPressed: hasSelection && !_isSaving
+                              ? () => _submit(false)
+                              : null,
                         ),
                       ),
                     ],
@@ -683,6 +866,25 @@ class _AddIngredientSheetState extends State<AddIngredientSheet> {
           ),
         );
       },
+    );
+  }
+
+  Widget _expiryChip({
+    required String label,
+    required VoidCallback onTap,
+    IconData icon = Icons.calendar_today_rounded,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.xs),
+      child: ActionChip(
+        avatar: Icon(icon, size: 14),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1),
+        ),
+        side: BorderSide(color: context.tokens.hairline),
+        onPressed: onTap,
+      ),
     );
   }
 }

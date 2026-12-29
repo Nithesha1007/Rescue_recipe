@@ -192,10 +192,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
         final recipeCard = find.byType(Container).evaluate().firstWhere(
-              (el) => (el.widget as Container).decoration is BoxDecoration &&
-                  ((el.widget as Container).decoration as BoxDecoration)
-                          .borderRadius ==
-                      BorderRadius.circular(22),
+              (el) {
+                final dec = (el.widget as Container).decoration;
+                if (dec is! BoxDecoration) return false;
+                return dec.borderRadius == BorderRadius.circular(AppRadius.lg) ||
+                    dec.borderRadius == BorderRadius.circular(22);
+              },
             );
         expect(tester.getTopLeft(find.byElementPredicate((e) => e == recipeCard)).dx,
             equals(16.0),

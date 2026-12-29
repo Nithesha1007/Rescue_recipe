@@ -47,8 +47,6 @@ class SettingsSection extends StatelessWidget {
                   Expanded(
                     child: Text(
                       uppercase ? title!.toUpperCase() : title!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: text.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w700,
@@ -113,10 +111,15 @@ class SettingsTile extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final bool isLongValue = value != null && value!.length > 14;
         final bool dropTrailingBelow =
             (trailing != null || value != null || onTap != null) &&
-                (constraints.maxWidth < 280 || textScale > 1.3);
-        final double maxPillWidth = (constraints.maxWidth * 0.40).clamp(64.0, 160.0);
+                (constraints.maxWidth < 280 ||
+                    textScale > 1.3 ||
+                    (isLongValue && constraints.maxWidth < 360));
+        final double maxPillWidth = dropTrailingBelow
+            ? (constraints.maxWidth - 88).clamp(64.0, 260.0)
+            : (constraints.maxWidth * 0.42).clamp(64.0, 180.0);
 
         final Widget? resolvedTrailing = trailing ??
             (value != null || onTap != null
@@ -124,24 +127,28 @@ class SettingsTile extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (value != null)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: maxPillWidth),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                              vertical: AppSpacing.xs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                              border: Border.all(color: context.tokens.hairline),
-                            ),
-                            child: Text(
-                              value!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.labelMedium?.copyWith(
-                                color: scheme.onSurface,
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxPillWidth),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                border: Border.all(color: context.tokens.hairline),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  value!,
+                                  maxLines: 1,
+                                  style: text.labelMedium?.copyWith(
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -164,8 +171,6 @@ class SettingsTile extends StatelessWidget {
           children: [
             Text(
               title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: text.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: scheme.onSurface,
@@ -175,8 +180,6 @@ class SettingsTile extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: text.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -212,7 +215,7 @@ class SettingsTile extends StatelessWidget {
           );
         } else {
           rowBody = Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (icon != null) ...[
                 IconBadge(icon: icon!),
@@ -221,7 +224,10 @@ class SettingsTile extends StatelessWidget {
               Expanded(child: textContent),
               if (resolvedTrailing != null) ...[
                 const SizedBox(width: AppSpacing.sm),
-                resolvedTrailing,
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: resolvedTrailing,
+                ),
               ],
             ],
           );

@@ -64,8 +64,8 @@ class _AiConnectionSubPageState extends State<AiConnectionSubPage> {
                 ),
                 SettingsTile(
                   icon: hasPexelsKey ? Icons.photo_library_rounded : Icons.photo_library_outlined,
-                  title: 'Pexels key: ${hasPexelsKey ? "found (enabled)" : "optional (using Wikipedia/TheMealDB)"}',
-                  subtitle: 'Provides high-quality real dish photos',
+                  title: 'Pexels key: ${hasPexelsKey ? "found" : "missing"}',
+                  subtitle: 'Provides high-resolution plated dish photos',
                 ),
               ],
             ),
@@ -94,8 +94,8 @@ class _AiConnectionSubPageState extends State<AiConnectionSubPage> {
                 ),
                 SettingsTile(
                   icon: Icons.image_outlined,
-                  title: 'Generate Dish Illustrations with AI',
-                  subtitle: 'Experimental Imagen illustration if real photo is not found',
+                  title: 'AI dish photos',
+                  subtitle: 'Fallback Gemini food photo when no stock photo matches',
                   trailing: Switch(
                     value: prefs.allowAiIllustration,
                     activeTrackColor: AppColors.orange,

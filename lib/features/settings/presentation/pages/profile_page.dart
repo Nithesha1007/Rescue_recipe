@@ -9,16 +9,19 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/models/ai_status.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page_scaffold.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
+import '../../../../core/widgets/icon_badge.dart';
 import '../../../../core/widgets/settings_tile.dart';
 import '../../../cooking/data/services/tts_service.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../insights/presentation/cubit/insights_cubit.dart';
 import '../../../recipes/domain/entities/diet_tag.dart';
+import '../../../voice/data/datasources/gemini_remote_datasource.dart';
 import '../../domain/entities/cuisine_tag.dart';
 import '../../domain/entities/user_preferences.dart';
 import '../cubit/settings_cubit.dart';
@@ -275,6 +278,7 @@ class _ProfilePageState extends State<ProfilePage> {
       title: 'Profile',
       subtitle: 'Your kitchen preferences and app settings',
       scrollable: true,
+      pinHeader: false,
       body: BlocBuilder<SettingsCubit, SettingsState>(
         builder: (context, state) {
           final prefs = state.preferences;
@@ -284,11 +288,15 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               _buildHeaderCard(context, prefs),
               const SizedBox(height: AppSpacing.md),
+              _buildQuickSettingsBento(context, prefs),
+              const SizedBox(height: AppSpacing.md),
               _buildFoodAndCookingSection(context, prefs),
+              _buildHouseholdSection(context, prefs),
               _buildVoiceAndLanguageSection(context, prefs),
               _buildAlertsAndDisplaySection(context, prefs),
-              _buildAiAndDataSection(context, prefs),
-              _buildHelpAndAboutSection(context),
+              _buildDataAndPrivacySection(context),
+              _buildAiAndConnectionSection(context, prefs),
+              _buildAboutSection(context),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 '${AppStrings.appName} v1.0.0',
@@ -342,8 +350,20 @@ class _ProfilePageState extends State<ProfilePage> {
                 ? ('Pick favourite cuisine', () => _showCuisinePicker(context, prefs))
                 : ('Review allergies', () => _showAllergiesPicker(context, prefs));
 
-    return AppCard(
+    return Container(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.orange.withValues(alpha: 0.10),
+            scheme.surfaceContainerLow,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: hairline),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -352,27 +372,45 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               GestureDetector(
                 onTap: () => _showEditProfileSheet(context),
-                child: Stack(
-                  children: [
-                    _AvatarView(bytes: _avatarBytes, size: 64),
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: AppColors.orange,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: scheme.surface, width: 2),
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          size: 12,
-                          color: AppColors.white,
+                child: SizedBox(
+                  width: 76,
+                  height: 76,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox(
+                        width: 76,
+                        height: 76,
+                        child: CircularProgressIndicator(
+                          value: pct / 100,
+                          strokeWidth: 4,
+                          strokeCap: StrokeCap.round,
+                          backgroundColor: scheme.surfaceContainerHighest,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppColors.orange,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      _AvatarView(bytes: _avatarBytes, size: 64),
+                      Positioned(
+                        right: 2,
+                        bottom: 2,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppColors.orange,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: scheme.surface, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 12,
+                            color: AppColors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -382,8 +420,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     Text(
                       hasName ? prefs.displayName.trim() : 'Add your name',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: AppTypography.insightsHeroTitle.copyWith(
                         color: scheme.onSurface,
                       ),
@@ -391,8 +427,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 2),
                     Text(
                       'Local profile, data stays on this phone',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: text.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -416,17 +450,18 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           if (pct < 100) ...[
             const SizedBox(height: AppSpacing.md),
-            Text(
-              'Profile $pct% complete',
-              maxLines: 1,
-              style: text.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
             Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                Text(
+                  'Profile $pct% complete',
+                  style: text.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   onTap: nextTap,
@@ -441,8 +476,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     child: Text(
                       'Next: $nextHint',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: text.labelSmall?.copyWith(
                         color: AppColors.orangeDark,
                         fontWeight: FontWeight.w600,
@@ -451,18 +484,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              child: LinearProgressIndicator(
-                value: pct / 100,
-                minHeight: 6,
-                backgroundColor: scheme.surfaceContainerHighest,
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  AppColors.orange,
-                ),
-              ),
             ),
           ],
           const SizedBox(height: AppSpacing.md),
@@ -485,7 +506,77 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Grouped sections
+  // 2. Quick settings 2-column bento
+  // ---------------------------------------------------------------------------
+
+  Widget _buildQuickSettingsBento(BuildContext context, UserPreferences prefs) {
+    final cubit = context.read<SettingsCubit>();
+    final themeLabel = switch (prefs.themeMode) {
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+      ThemeMode.system => 'System',
+    };
+    final voiceLabel = prefs.voiceInputLanguage == VoiceInputLanguage.auto
+        ? 'Auto'
+        : prefs.voiceInputLanguage.label;
+
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _QuickBentoTile(
+                icon: Icons.notifications_active_rounded,
+                title: 'Notifications',
+                value: prefs.notificationsEnabled ? 'On' : 'Off',
+                trailing: Switch(
+                  value: prefs.notificationsEnabled,
+                  onChanged: (val) => cubit.updateNotificationsEnabled(val),
+                ),
+                onTap: () => _open(const NotificationsSubPage()),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: _QuickBentoTile(
+                icon: Icons.palette_rounded,
+                title: 'Appearance',
+                value: themeLabel,
+                onTap: () => _showAppearancePicker(context, prefs),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _QuickBentoTile(
+                icon: Icons.language_rounded,
+                title: 'App language',
+                value: prefs.appLanguage.nativeName,
+                onTap: () => _showAppLanguagePicker(context, prefs),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: _QuickBentoTile(
+                icon: Icons.mic_rounded,
+                title: 'Voice input',
+                value: voiceLabel,
+                onTap: () => _showVoiceLanguagePicker(context, prefs),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Grouped sections
   // ---------------------------------------------------------------------------
 
   Widget _buildFoodAndCookingSection(BuildContext context, UserPreferences prefs) {
@@ -523,11 +614,24 @@ class _ProfilePageState extends State<ProfilePage> {
           value: prefs.cookingSkill.label,
           onTap: () => _showSkillSpicePicker(context, prefs),
         ),
+      ],
+    );
+  }
+
+  Widget _buildHouseholdSection(BuildContext context, UserPreferences prefs) {
+    final peopleText =
+        '${prefs.householdSize} ${prefs.householdSize == 1 ? 'person' : 'people'}';
+    final servingsText =
+        '${prefs.defaultServings} ${prefs.defaultServings == 1 ? 'serving' : 'servings'}';
+    return SettingsSection(
+      title: 'Household',
+      uppercase: true,
+      children: [
         SettingsTile(
           icon: Icons.people_outline_rounded,
           title: 'Household and portions',
           subtitle: 'Default serving size for recipes',
-          value: '${prefs.householdSize} · ${prefs.defaultServings}',
+          value: '$peopleText, $servingsText',
           onTap: () => _showHouseholdPicker(context, prefs),
         ),
       ],
@@ -615,31 +719,62 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildAiAndDataSection(BuildContext context, UserPreferences prefs) {
+  Widget _buildDataAndPrivacySection(BuildContext context) {
     return SettingsSection(
-      title: 'AI and data',
+      title: 'Data and privacy',
       uppercase: true,
       children: [
-        SettingsTile(
-          icon: Icons.auto_awesome_rounded,
-          title: 'AI and Connection',
-          subtitle: 'Gemini status and dish illustrations',
-          value: prefs.allowAiIllustration ? 'AI on' : 'Standard',
-          onTap: () => _open(const AiConnectionSubPage()),
-        ),
         SettingsTile(
           icon: Icons.storage_rounded,
           title: 'Data and Storage',
           subtitle: 'Export, delete, or load demo data',
           onTap: () => _open(const DataPrivacySubPage()),
         ),
+        SettingsTile(
+          icon: Icons.shield_rounded,
+          title: 'Privacy',
+          subtitle: 'On-device storage and data policy',
+          onTap: () => _open(const DataPrivacySubPage()),
+        ),
       ],
     );
   }
 
-  Widget _buildHelpAndAboutSection(BuildContext context) {
+  Widget _buildAiAndConnectionSection(
+      BuildContext context, UserPreferences prefs) {
+    final geminiStatus = sl.isRegistered<GeminiRemoteDataSource>()
+        ? sl<GeminiRemoteDataSource>().lastStatus
+        : const AiStatus(state: AiConnectionState.noKey);
+    final keyLabel = switch (geminiStatus.state) {
+      AiConnectionState.ok => 'Key active',
+      AiConnectionState.noKey => 'No API key',
+      AiConnectionState.offline => 'Offline',
+      AiConnectionState.untested => 'Not tested',
+      AiConnectionState.timeout ||
+      AiConnectionState.authError ||
+      AiConnectionState.quotaExceeded ||
+      AiConnectionState.modelNotFound ||
+      AiConnectionState.badResponse => 'Key error',
+    };
+
     return SettingsSection(
-      title: 'Help and about',
+      title: 'AI and connection',
+      uppercase: true,
+      children: [
+        SettingsTile(
+          icon: Icons.auto_awesome_rounded,
+          title: 'AI and Connection',
+          subtitle: 'Gemini key status and dish illustrations',
+          value: '$keyLabel · ${prefs.allowAiIllustration ? 'AI on' : 'Standard'}',
+          onTap: () => _open(const AiConnectionSubPage()),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAboutSection(BuildContext context) {
+    return SettingsSection(
+      title: 'About',
       uppercase: true,
       children: [
         SettingsTile(
@@ -649,15 +784,9 @@ class _ProfilePageState extends State<ProfilePage> {
           onTap: () => _open(const HelpSupportSubPage()),
         ),
         SettingsTile(
-          icon: Icons.shield_rounded,
-          title: 'Privacy',
-          subtitle: 'On-device storage and data policy',
-          onTap: () => _open(const DataPrivacySubPage()),
-        ),
-        SettingsTile(
           icon: Icons.info_outline_rounded,
           title: 'About',
-          subtitle: 'Credits and app details',
+          subtitle: 'Expiry guidance, illustrative stats, and credits',
           value: 'v1.0.0',
           onTap: () => _open(const AboutSubPage()),
         ),
@@ -1438,6 +1567,72 @@ class _AvatarView extends StatelessWidget {
               fit: BoxFit.cover,
               gaplessPlayback: true,
             ),
+    );
+  }
+}
+
+
+class _QuickBentoTile extends StatelessWidget {
+  const _QuickBentoTile({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconBadge(
+                    icon: icon,
+                    size: 36,
+                    iconSize: 18,
+                  ),
+                  if (trailing != null) trailing!,
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                title,
+                style: text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: text.labelMedium?.copyWith(
+                  color: AppColors.orangeDark,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

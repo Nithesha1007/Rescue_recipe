@@ -6,11 +6,10 @@ abstract final class IngredientEmoji {
   static const String fallback = '🥬';
 
   static const Map<String, String> _emojiMap = {
-    // Vegetables
+    // Vegetables (only items with unique, matching emojis; mismatches use assets/ingredients/<id>.png)
     'tomato': '🍅',
     'onion': '🧅',
     'potato': '🥔',
-    'spinach': '🥬',
     'carrot': '🥕',
     'garlic': '🧄',
     'ginger': '🫚',
@@ -18,14 +17,10 @@ abstract final class IngredientEmoji {
     'capsicum': '🫑',
     'broccoli': '🥦',
     'cucumber': '🥒',
-    'cabbage': '🥬',
-    'cauliflower': '🥦',
     'eggplant': '🍆',
     'brinjal': '🍆',
     'green chili': '🌶️',
     'chili': '🌶️',
-    'beetroot': fallback,
-    'radish': fallback,
     'mushroom': '🍄',
     'corn': '🌽',
     'sweet potato': '🍠',
@@ -35,8 +30,6 @@ abstract final class IngredientEmoji {
     'coriander': '🌿',
     'cilantro': '🌿',
     'mint': '🌱',
-    'okra': '🫛',
-    'green beans': '🫛',
 
     // Fruits
     'apple': '🍎',
@@ -52,43 +45,23 @@ abstract final class IngredientEmoji {
     'coconut': '🥥',
     'avocado': '🥑',
 
-    // Dairy & Eggs
+    // Dairy & Eggs (unique matches only)
     'milk': '🥛',
-    'curd': '🥣',
-    'yogurt': '🥣',
-    'paneer': '🧀',
     'cheese': '🧀',
     'butter': '🧈',
-    'ghee': '🧈',
     'egg': '🥚',
-    'cream': '🥛',
 
-    // Grains & Staples
+    // Grains & Staples (unique matches only)
     'rice': '🍚',
     'cooked rice': '🍚',
     'wheat': '🌾',
-    'flour': '🌾',
-    'atta': '🌾',
-    'maida': '🌾',
-    'rava': '🌾',
-    'semolina': '🌾',
     'bread': '🍞',
     'pasta': '🍝',
     'noodles': '🍜',
     'oats': '🥣',
-    'poha': '🍚',
 
-    // Pulses & Lentils
-    'dal': '🍲',
-    'toor dal': '🍲',
-    'moong dal': '🍲',
-    'chana dal': '🍲',
-    'urad dal': '🍲',
-    'chickpeas': '🫘',
-    'chana': '🫘',
+    // Pulses & Lentils (unique matches only)
     'beans': '🫘',
-    'rajma': '🫘',
-    'lentils': '🍲',
 
     // Proteins
     'chicken': '🍗',
@@ -97,28 +70,14 @@ abstract final class IngredientEmoji {
     'prawn': '🍤',
     'prawns': '🍤',
     'shrimp': '🍤',
-    'tofu': '🧊',
-    'soya': '🫘',
 
-    // Oils & Condiments
+    // Oils & Condiments (unique matches only)
     'oil': '🫗',
     'cooking oil': '🫗',
     'olive oil': '🫗',
-    'mustard': '🟡',
-    'mustard seeds': '🟡',
-    'cumin': '🟤',
-    'turmeric': '🟡',
-    'chili powder': '🌶️',
-    'coriander powder': '🌿',
-    'garam masala': '🧂',
-    'tamarind': '🫘',
-    'black pepper': '🧂',
-    'pepper': '🧂',
     'salt': '🧂',
     'sugar': '🍬',
     'honey': '🍯',
-    'soy sauce': '🍶',
-    'vinegar': '🍶',
   };
 
   /// Returns an emoji representation for the ingredient.

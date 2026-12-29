@@ -126,7 +126,7 @@ void main() {
   testWidgets('Empty state renders slim hero, How it works, ghost chart, and locked badges across 320 & 360, scale 1.0 & 1.2, dark',
       (tester) async {
     for (final width in [320.0, 360.0]) {
-      for (final scale in [1.0, 1.2]) {
+      for (final scale in [1.0, 1.2, 2.0]) {
         tester.view.physicalSize = Size(width, 640);
         tester.view.devicePixelRatio = 1.0;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -147,7 +147,7 @@ void main() {
     tester.platformDispatcher.clearTextScaleFactorTestValue();
   });
 
-  testWidgets('Loaded state renders 4-stat strip, streak, collapsible weekly card, 2 achievements, and no Rescue Score across 320 & 360, scale 1.0 & 1.2, dark',
+  testWidgets('Loaded state renders bento grid, streak, level ladder, achievements carousel, and no ellipsis across 320 & 360, scale 1.0, 1.2 & 2.0, dark',
       (tester) async {
     repo.entries = [
       UsageLogEntry(
@@ -171,7 +171,7 @@ void main() {
     ];
 
     for (final width in [320.0, 360.0]) {
-      for (final scale in [1.0, 1.2]) {
+      for (final scale in [1.0, 1.2, 2.0]) {
         tester.view.physicalSize = Size(width, 640);
         tester.view.devicePixelRatio = 1.0;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -183,14 +183,26 @@ void main() {
         expect(find.text('Used'), findsOneWidget);
         expect(find.text('Discarded'), findsOneWidget);
         expect(find.text('Saved (est.)'), findsOneWidget);
+        expect(find.text('Streak'), findsOneWidget);
+        expect(find.text('Mon'), findsOneWidget);
+        expect(find.text('Sun'), findsOneWidget);
+        expect(find.text('Level ladder'), findsOneWidget);
+        expect(find.text('Illustrative'), findsOneWidget);
         expect(find.text('Rescue Score'), findsNothing);
         expect(find.text('Weekly activity'), findsOneWidget);
         expect(find.text('Savings are estimates'), findsOneWidget);
+        expect(find.text('Share impact card'), findsOneWidget);
 
-        // Stat labels stay single-line (no mid-word wrapping)
-        for (final label in ['Rescued', 'Used', 'Discarded', 'Saved (est.)']) {
-          final textWidget = tester.widget<Text>(find.text(label));
-          expect(textWidget.maxLines, 1);
+        // No TextOverflow.ellipsis anywhere inside InsightsPage
+        final texts = tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(InsightsPage),
+            matching: find.byType(Text),
+          ),
+        );
+        for (final t in texts) {
+          expect(t.overflow, isNot(TextOverflow.ellipsis),
+              reason: 'Unexpected ellipsis on "${t.data}"');
         }
 
         expect(tester.takeException(), isNull,

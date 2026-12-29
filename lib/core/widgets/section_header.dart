@@ -42,8 +42,6 @@ class SectionHeader extends StatelessWidget {
                 child: Text(
                   title,
                   style: text.titleLarge,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (subtitle != null) ...[
@@ -53,8 +51,6 @@ class SectionHeader extends StatelessWidget {
                   style: text.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ],

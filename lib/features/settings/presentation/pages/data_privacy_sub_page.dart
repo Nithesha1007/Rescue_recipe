@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_page_scaffold.dart';
 import '../../../../core/widgets/settings_tile.dart';
@@ -10,6 +11,8 @@ import '../../../ingredients/data/datasources/demo_ingredients.dart';
 import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../ingredients/presentation/cubit/inventory_state.dart';
 import '../../../insights/presentation/cubit/insights_cubit.dart';
+import '../../../recipes/domain/services/media_resolver.dart';
+import '../../../recipes/presentation/widgets/recipe_photos.dart';
 import '../cubit/settings_cubit.dart';
 
 class DataPrivacySubPage extends StatelessWidget {
@@ -125,6 +128,21 @@ class DataPrivacySubPage extends StatelessWidget {
                     SnackBar(
                       content: Text('Loaded ${items.length} demo ingredients.'),
                     ),
+                  );
+                },
+              ),
+              SettingsTile(
+                icon: Icons.cleaning_services_outlined,
+                title: 'Clear photo cache',
+                subtitle: 'Remove cached recipe photos so fresh candidates are fetched.',
+                onTap: () async {
+                  if (sl.isRegistered<MediaResolver>()) {
+                    await sl<MediaResolver>().clearPhotoCache();
+                  }
+                  RecipePhotoLoader.resetSession();
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Photo cache cleared.')),
                   );
                 },
               ),

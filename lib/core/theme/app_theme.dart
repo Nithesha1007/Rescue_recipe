@@ -167,6 +167,8 @@ abstract final class AppSizes {
   static const double insightsGhostBarHeight = 72;
   static const double insightsGoKitchenHeight = 44;
   static const double insightsHowItWorksMinWidth = 340;
+  static const double recipeActionStackBreakpoint = 280;
+  static const double recipeActionStackScale = 1.35;
 }
 
 abstract final class AppDurations {
@@ -617,6 +619,11 @@ abstract final class AppTheme {
       {Locale? locale}) {
     final TextTheme text =
         AppTypography.textTheme(scheme.onSurface, locale: locale);
+    final String defaultFont = switch (locale?.languageCode) {
+      'ta' => AppTypography.tamilFont,
+      'hi' => AppTypography.hindiFont,
+      _ => AppTypography.bodyFont,
+    };
     const Size minButton = Size(AppSizes.minTap, AppSizes.minTap);
     const EdgeInsets buttonPadding = EdgeInsets.symmetric(
       horizontal: AppSpacing.xl,
@@ -627,6 +634,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: scheme.brightness,
       colorScheme: scheme,
+      fontFamily: defaultFont,
       scaffoldBackgroundColor: scheme.surface,
       textTheme: text,
       extensions: <ThemeExtension<dynamic>>[tokens],

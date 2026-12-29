@@ -47,6 +47,10 @@ flutter:
   assets:
     - assets/i18n/
     - assets/recipes/
+    - assets/ingredients/
+    - assets/images/recipes/
+    - assets/images/ingredients/
+    - assets/image_credits.json
 
   fonts:
     - family: Fraunces

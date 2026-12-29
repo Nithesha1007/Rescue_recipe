@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/expiry_disclaimer.dart';
 import '../../../cooking/presentation/pages/cooking_page.dart';
+import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../data/datasources/saved_recipe_repository.dart';
 import '../../domain/entities/ranked_recipe.dart';
 import '../cubit/rescue_suggestions_cubit.dart';
@@ -32,9 +33,11 @@ class _RecipesPageState extends State<RecipesPage> {
 
   // Track in-flight requests to avoid redundant calls.
   final Set<String> _resolving = {};
+  bool _prefetchedTop = false;
 
   /// Resolves the photo URL for a recipe via [RecipePhotoLoader].
-  void _resolveRecipeImage(RankedRecipe ranked) {
+  /// AI fallback is restricted to the hero recipe and first 3 cards ([allowAi]).
+  void _resolveRecipeImage(RankedRecipe ranked, {bool allowAi = false}) {
     final recipe = ranked.recipe;
     final id = recipe.id;
     if (_photoUrls.containsKey(id) || _resolving.contains(id)) return;
@@ -45,7 +48,13 @@ class _RecipesPageState extends State<RecipesPage> {
     }
 
     _resolving.add(id);
-    RecipePhotoLoader.load(recipe).then((photo) {
+    final settingAllowsAi = sl.isRegistered<SettingsCubit>()
+        ? sl<SettingsCubit>().state.preferences.allowAiIllustration
+        : true;
+    RecipePhotoLoader.load(
+      recipe,
+      allowAiIllustration: allowAi && settingAllowsAi,
+    ).then((photo) {
       _resolving.remove(id);
       if (photo != null && photo.url.isNotEmpty && mounted) {
         setState(() {
@@ -123,6 +132,7 @@ class _RecipesPageState extends State<RecipesPage> {
       ranked: ranked,
       photoUrl: resolvedUrl,
       photoCredit: _photoCredits[ranked.recipe.id],
+      isLoadingPhoto: resolvedUrl == null && _resolving.contains(ranked.recipe.id),
       badgeLabel: badgeLabel,
       badgeIcon: badgeIcon,
       featured: featured,
@@ -290,8 +300,16 @@ class _RecipesPageState extends State<RecipesPage> {
     final recipes = state.displayRecipes;
 
     // Resolve real food photo for visible recipes
-    for (final r in recipes) {
-      _resolveRecipeImage(r);
+    if (!_prefetchedTop && recipes.isNotEmpty) {
+      _prefetchedTop = true;
+      Future.microtask(
+        () => RecipePhotoLoader.prefetchTop(
+          recipes.take(6).map((e) => e.recipe).toList(),
+        ),
+      );
+    }
+    for (int i = 0; i < recipes.length; i++) {
+      _resolveRecipeImage(recipes[i], allowAi: i <= 3);
     }
 
     final isForYou = state.selectedSegment == 0;
@@ -366,18 +384,61 @@ class _RecipesPageState extends State<RecipesPage> {
                 badgeIcon: Icons.local_fire_department_rounded,
                 featured: true,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
             ],
 
-            // Subsequent cards: "Cook now" badge
-            for (final r in rest) ...[
-              _buildRescueCard(
-                r,
-                badgeLabel: isForYou ? 'Cook now' : null,
-                badgeIcon: Icons.bolt_rounded,
-              ),
-              const SizedBox(height: 16),
-            ],
+            // Subsequent cards: 1 column on phones, 2-column grid from 600dp up;
+            // tier badge on first card of the section only.
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final twoCols = constraints.maxWidth >= 600;
+                if (!twoCols) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int i = 0; i < rest.length; i++) ...[
+                        _buildRescueCard(
+                          rest[i],
+                          badgeLabel: isForYou && i == 0 ? 'Cook now' : null,
+                          badgeIcon: Icons.bolt_rounded,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                    ],
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (int i = 0; i < rest.length; i += 2) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildRescueCard(
+                              rest[i],
+                              badgeLabel: isForYou && i == 0 ? 'Cook now' : null,
+                              badgeIcon: Icons.bolt_rounded,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: i + 1 < rest.length
+                                ? _buildRescueCard(
+                                    rest[i + 1],
+                                    badgeLabel: null,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ],
+                );
+              },
+            ),
 
             const ExpiryDisclaimer(),
             const SizedBox(height: AppSpacing.xl),
@@ -406,7 +467,13 @@ class _RecipesPageState extends State<RecipesPage> {
               children: [
                 Text(
                   l10n.recipesTitle,
-                  style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  style: context.text.headlineMedium?.copyWith(
+                    fontFamily: AppTypography.headingFont,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? context.colors.onSurface
+                        : AppColors.forest,
+                  ),
                 ),
                 Text(
                   subtitle,
@@ -444,62 +511,88 @@ class _RecipesPageState extends State<RecipesPage> {
                 if (state.selectedSegment == 0)
                   _buildControlsRow(context, state, activeFilterCount),
                 Expanded(
-                  child: Builder(
-                    builder: (context) {
-                      if (state.isLoading && state.displayRecipes.isEmpty) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Builder(
+                          builder: (context) {
+                            if (state.isLoading && state.displayRecipes.isEmpty) {
+                              return const Center(child: CircularProgressIndicator());
+                            }
 
-                      if (state.errorMessage != null && state.displayRecipes.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.cloud_off_rounded, size: 48),
-                                const SizedBox(height: AppSpacing.md),
-                                Text(
-                                  state.errorMessage!,
-                                  textAlign: TextAlign.center,
-                                  style: context.text.bodyMedium,
+                            if (state.errorMessage != null && state.displayRecipes.isEmpty) {
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.lg),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.cloud_off_rounded, size: 48),
+                                      const SizedBox(height: AppSpacing.md),
+                                      Text(
+                                        state.errorMessage!,
+                                        textAlign: TextAlign.center,
+                                        style: context.text.bodyMedium,
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                      FilledButton.icon(
+                                        onPressed: () => context
+                                            .read<RescueSuggestionsCubit>()
+                                            .forceRegenerate(),
+                                        icon: const Icon(Icons.refresh_rounded),
+                                        label: const Text('Retry'),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(height: AppSpacing.md),
-                                FilledButton.icon(
-                                  onPressed: () => context
-                                      .read<RescueSuggestionsCubit>()
-                                      .forceRegenerate(),
-                                  icon: const Icon(Icons.refresh_rounded),
-                                  label: const Text('Retry'),
+                              );
+                            }
+
+                            if (state.displayRecipes.isEmpty) {
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.lg),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.soup_kitchen_rounded, size: 48),
+                                      const SizedBox(height: AppSpacing.md),
+                                      Text(
+                                        'Add ingredients to get recipe ideas.',
+                                        textAlign: TextAlign.center,
+                                        style: context.text.bodyMedium,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
+                              );
+                            }
+
+                            return _buildLoadedView(state);
+                          },
+                        ),
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 14,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Theme.of(context).colorScheme.surface,
+                                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
+                                ],
+                              ),
                             ),
                           ),
-                        );
-                      }
-
-                      if (state.displayRecipes.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.soup_kitchen_rounded, size: 48),
-                                const SizedBox(height: AppSpacing.md),
-                                Text(
-                                  'Add ingredients to get recipe ideas.',
-                                  textAlign: TextAlign.center,
-                                  style: context.text.bodyMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-
-                      return _buildLoadedView(state);
-                    },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

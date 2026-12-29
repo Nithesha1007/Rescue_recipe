@@ -105,6 +105,86 @@ void main() {
     expect(find.text('1 selected'), findsOneWidget);
     expect(find.text('Tomato'), findsOneWidget);
     expect(find.textContaining('(Expired)'), findsOneWidget);
+    expect(find.text('Generate recipes (1)'), findsOneWidget);
+
+    tester.widget<ListView>(find.byType(ListView).first).controller!.jumpTo(200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 selected'), findsOneWidget);
+    expect(find.text('Generate recipes (0)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AiGenerateSheet shows 2 rows with Show all toggle when many ingredients exist',
+      (tester) async {
+    final now = DateTime.now();
+    final repo = FakeIngredientRepository();
+    await repo.addIngredients([
+      for (final name in ['tomato', 'onion', 'potato', 'spinach', 'carrot', 'garlic', 'ginger', 'beetroot'])
+        Ingredient(
+          id: name,
+          name: name,
+          quantity: 1,
+          unit: 'pcs',
+          expiryDate: now.add(const Duration(days: 2)),
+          addedAt: now,
+        ),
+    ]);
+
+    final invCubit = InventoryCubit(
+      getActiveIngredients: GetActiveIngredients(repo),
+      addIngredient: AddIngredient(repo),
+      addIngredients: AddIngredients(repo),
+      updateIngredient: UpdateIngredient(repo),
+      deleteIngredient: DeleteIngredient(repo),
+      markIngredientUsed: MarkIngredientUsed(repo),
+      markIngredientDiscarded: MarkIngredientDiscarded(repo),
+    );
+    await invCubit.loadIngredients();
+    addTearDown(invCubit.close);
+
+    final sugCubit = RescueSuggestionsCubit(
+      watchActiveIngredients: WatchActiveIngredients(repo),
+      generateRecipes: _StubGenerate(),
+      updateDietPreference: _StubUpdateDiet(),
+      enableTimers: false,
+    );
+    addTearDown(sugCubit.close);
+
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<InventoryCubit>.value(value: invCubit),
+          BlocProvider<RescueSuggestionsCubit>.value(value: sugCubit),
+        ],
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: AppTheme.light(),
+          home: const Scaffold(body: AiGenerateSheet()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Show all (8)'), findsOneWidget);
+    expect(find.text('Beetroot'), findsNothing);
+
+    await tester.tap(find.text('Show all (8)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Show less'), findsOneWidget);
+    expect(find.text('Beetroot'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

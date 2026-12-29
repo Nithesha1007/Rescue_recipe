@@ -3,12 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-
 import 'package:rescue_recipe/core/config/app_config.dart';
 import 'package:rescue_recipe/core/theme/app_theme.dart';
 import 'package:rescue_recipe/features/recipes/data/datasources/offline_recipe_source.dart';
@@ -19,35 +17,117 @@ import 'package:rescue_recipe/features/recipes/domain/utils/rescue_first_ranker.
 import 'package:rescue_recipe/features/recipes/presentation/pages/rescue_recipe_card.dart';
 import 'package:rescue_recipe/features/recipes/presentation/widgets/dish_art.dart';
 import 'package:rescue_recipe/features/recipes/presentation/widgets/rescue_mission_hero_card.dart';
-import 'package:rescue_recipe/l10n/app_localizations.dart';
 
 class _FakeRecipeAssetBundle extends CachingAssetBundle {
-  _FakeRecipeAssetBundle(this.existingAssets);
-  final Set<String> existingAssets;
+  _FakeRecipeAssetBundle(this.paths);
+  final Set<String> paths;
 
   @override
   Future<ByteData> load(String key) async {
-    if (existingAssets.contains(key)) {
-      return ByteData.sublistView(Uint8List.fromList([1, 2, 3, 4]));
+    if (paths.contains(key)) {
+      return ByteData(8);
     }
     throw FlutterError('Asset not found: $key');
   }
 }
 
 void main() {
-  group('U5 & U3 MediaResolver Chain Tests', () {
-    test('Pexels hit returns photo and credit when alt passes relevance gate', () async {
+  group('V1 Recipe Photo Pipeline Tests', () {
+    test('Asset-first loading returns bundled assets/recipes/<recipeId>.webp before network', () async {
+      var networkCalled = false;
+      final client = MockClient((_) async {
+        networkCalled = true;
+        return http.Response('Not found', 404);
+      });
+
+      final resolver = MediaResolverImpl(
+        config: const AppConfig(
+          geminiApiKey: '',
+          geminiModel: 'gemini-1.5-flash',
+          pexelsApiKey: 'test_key',
+        ),
+        client: client,
+        assetBundle: _FakeRecipeAssetBundle({'assets/recipes/offline_2.webp'}),
+      );
+
+      final result = await resolver.resolveRecipeMedia(
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+      );
+
+      expect(networkCalled, isFalse);
+      expect(result?.sourceType, MediaSourceType.asset);
+      expect(result?.url, 'asset:assets/recipes/offline_2.webp');
+    });
+
+    test('Cache version invalidation drops old Wikipedia-sourced entries', () async {
+      final dir = await Directory.systemTemp.createTemp('rr_v1_cache_inv_');
+      Hive.init(dir.path);
+      final box = await Hive.openBox<String>('media_v1_cache_inv');
+      addTearDown(() async {
+        await box.close();
+        await Hive.close();
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+
+      // Seed legacy v1/v2/v3 Wikipedia entries
+      for (final oldKey in [
+        'recipe_offline_2_potato_onion_hash',
+        'recipe_v2_offline_2_potato_onion_hash',
+        'recipe_v3_offline_2_potato_onion_hash',
+      ]) {
+        await box.put(
+          oldKey,
+          jsonEncode({
+            'url': 'https://upload.wikimedia.org/wrong_pan.jpg',
+            'source': MediaSourceType.wikipedia.name,
+            'expiry': DateTime.now().add(const Duration(days: 10)).toIso8601String(),
+          }),
+        );
+      }
+
+      final resolver = MediaResolverImpl(
+        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash'),
+        client: MockClient((_) async => http.Response('Not found', 404)),
+        cacheBox: box,
+        assetBundle: _FakeRecipeAssetBundle({}),
+      );
+
+      final result = await resolver.resolveRecipeMedia(
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+        allowAiIllustration: false,
+      );
+      expect(result, isNull);
+    });
+
+    test('Scoring picks high-res plated food photo and rejects person, market, and low-res candidates', () async {
       final client = MockClient((request) async {
         if (request.url.host == 'api.pexels.com') {
           return http.Response(
             jsonEncode({
               'photos': [
                 {
-                  'alt': 'Warm tomato soup bowl',
+                  'alt': 'Woman chef cooking potato hash in market',
+                  'width': 1600,
+                  'height': 1000,
+                  'photographer': 'Chef',
+                  'src': {'large2x': 'https://images.pexels.com/person_market.jpg'},
+                },
+                {
+                  'alt': 'Crispy plated potato onion hash',
+                  'width': 600,
+                  'height': 400,
+                  'photographer': 'LowRes',
+                  'src': {'large': 'https://images.pexels.com/low_res.jpg'},
+                },
+                {
+                  'alt': 'Crispy plated potato onion hash served in skillet',
+                  'width': 1600,
+                  'height': 1000,
                   'photographer': 'Asha',
-                  'photographer_url': 'https://pexels.com/@asha',
-                  'src': {'medium': 'https://images.pexels.com/tomato_soup.jpg'},
-                }
+                  'src': {'large2x': 'https://images.pexels.com/good_hash.jpg'},
+                },
               ],
             }),
             200,
@@ -57,43 +137,36 @@ void main() {
       });
 
       final resolver = MediaResolverImpl(
-        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash', pexelsApiKey: 'test_key'),
+        config: const AppConfig(
+          geminiApiKey: '',
+          geminiModel: 'gemini-1.5-flash',
+          pexelsApiKey: 'test_key',
+        ),
         client: client,
+        assetBundle: _FakeRecipeAssetBundle({}),
       );
 
       final result = await resolver.resolveRecipeMedia(
-        recipeId: 'r_soup',
-        recipeTitle: 'Tomato Soup',
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+        mainIngredient: 'potato',
       );
       expect(result, isNotNull);
       expect(result!.sourceType, MediaSourceType.pexels);
-      expect(result.creditText, 'Photo: Asha / Pexels');
+      expect(result.url, 'https://images.pexels.com/good_hash.jpg');
+      expect(result.shortPillLabel, 'Pexels');
     });
 
-    test('Relevance gate rejects generic alt text and illustration/vector/text', () {
+    test('Generic alt text is rejected', () {
       expect(
-        MediaResolverImpl.isRelevantAlt(
-          'Indian thali plate dinner meal bowl',
+        MediaResolverImpl.scoreStockCandidate(
+          alt: 'Delicious dinner meal on restaurant table plate bowl',
           dishTitle: 'Potato Onion Hash',
           mainIngredient: 'potato',
+          width: 1600,
+          height: 1000,
         ),
-        isFalse,
-      );
-      expect(
-        MediaResolverImpl.isRelevantAlt(
-          'Potato hash illustration vector',
-          dishTitle: 'Potato Onion Hash',
-          mainIngredient: 'potato',
-        ),
-        isFalse,
-      );
-      expect(
-        MediaResolverImpl.isRelevantAlt(
-          'Crispy skillet potato onion hash',
-          dishTitle: 'Potato Onion Hash',
-          mainIngredient: 'potato',
-        ),
-        isTrue,
+        equals(0),
       );
     });
 
@@ -104,14 +177,18 @@ void main() {
             jsonEncode({
               'photos': [
                 {
-                  'alt': 'Potato dish',
+                  'alt': 'Crispy plated potato dish',
+                  'width': 1600,
+                  'height': 1000,
                   'photographer': 'Chef 1',
-                  'src': {'medium': 'https://images.pexels.com/shared_potato.jpg'},
+                  'src': {'large2x': 'https://images.pexels.com/shared_potato.jpg'},
                 },
                 {
-                  'alt': 'Spiced potato poriyal',
+                  'alt': 'Spiced potato poriyal dish served',
+                  'width': 1600,
+                  'height': 1000,
                   'photographer': 'Chef 2',
-                  'src': {'medium': 'https://images.pexels.com/poriyal_unique.jpg'},
+                  'src': {'large2x': 'https://images.pexels.com/poriyal_unique.jpg'},
                 },
               ],
             }),
@@ -122,8 +199,13 @@ void main() {
       });
 
       final resolver = MediaResolverImpl(
-        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash', pexelsApiKey: 'test_key'),
+        config: const AppConfig(
+          geminiApiKey: '',
+          geminiModel: 'gemini-1.5-flash',
+          pexelsApiKey: 'test_key',
+        ),
         client: client,
+        assetBundle: _FakeRecipeAssetBundle({}),
       );
       final usedUrls = <String>{};
 
@@ -145,98 +227,123 @@ void main() {
       expect(first?.url, isNot(equals(second?.url)));
     });
 
-    test('Asset-first loading returns bundled assets/recipes/<recipeId>.jpg before network', () async {
-      var networkCalled = false;
-      final client = MockClient((_) async {
-        networkCalled = true;
+    test('Wikipedia is never used for recipe photos', () async {
+      var wikiCalled = false;
+      final client = MockClient((request) async {
+        if (request.url.host == 'en.wikipedia.org') {
+          wikiCalled = true;
+          return http.Response(
+            jsonEncode({
+              'title': 'Potato Onion Hash',
+              'description': 'Food dish',
+              'thumbnail': {'source': 'https://upload.wikimedia.org/wiki_hash.jpg'},
+            }),
+            200,
+          );
+        }
         return http.Response('Not found', 404);
       });
 
       final resolver = MediaResolverImpl(
-        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash', pexelsApiKey: 'test_key'),
+        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash'),
         client: client,
-        assetBundle: _FakeRecipeAssetBundle({'assets/recipes/offline_2.jpg'}),
+        assetBundle: _FakeRecipeAssetBundle({}),
       );
 
       final result = await resolver.resolveRecipeMedia(
         recipeId: 'offline_2',
         recipeTitle: 'Potato Onion Hash',
+        allowAiIllustration: false,
       );
-
-      expect(networkCalled, isFalse);
-      expect(result?.sourceType, MediaSourceType.asset);
-      expect(result?.url, 'asset:assets/recipes/offline_2.jpg');
+      expect(wikiCalled, isFalse);
+      expect(result, isNull);
     });
 
-    test('Cache key is scoped per recipeId so two recipes do not collide', () async {
-      final dir = await Directory.systemTemp.createTemp('rr_media_cache_');
+    test('Missing stock keys fall through to AI dish photo, then DishArt when AI disabled', () async {
+      // Tiny 1x1 PNG base64
+      const tinyPngB64 =
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+      final client = MockClient((request) async {
+        if (request.url.host == 'generativelanguage.googleapis.com') {
+          return http.Response(
+            jsonEncode({
+              'candidates': [
+                {
+                  'content': {
+                    'parts': [
+                      {
+                        'inlineData': {'mimeType': 'image/png', 'data': tinyPngB64}
+                      }
+                    ]
+                  }
+                }
+              ]
+            }),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final resolver = MediaResolverImpl(
+        config: const AppConfig(
+          geminiApiKey: 'test_gemini',
+          geminiModel: 'gemini-1.5-flash',
+          geminiImageModel: 'gemini-nano-banana-2.1',
+        ),
+        client: client,
+        assetBundle: _FakeRecipeAssetBundle({}),
+      );
+
+      final aiResult = await resolver.resolveRecipeMedia(
+        recipeId: 'offline_6',
+        recipeTitle: 'Quick Onion Tomato Chutney',
+        allowAiIllustration: true,
+      );
+      expect(aiResult, isNotNull);
+      expect(aiResult!.isAiGenerated, isTrue);
+      expect(aiResult.creditText, 'AI-generated image');
+      expect(aiResult.shortPillLabel, 'AI-generated');
+
+      final artResult = await resolver.resolveRecipeMedia(
+        recipeId: 'offline_7',
+        recipeTitle: 'Spiced Potato Poriyal',
+        allowAiIllustration: false,
+      );
+      expect(artResult, isNull);
+    });
+
+    test('Change photo cycles through scored candidates and DishArt and persists choice', () async {
+      final dir = await Directory.systemTemp.createTemp('rr_v1_cycle_');
       Hive.init(dir.path);
-      final box = await Hive.openBox<String>('media_cache_test');
+      final box = await Hive.openBox<String>('media_v1_cycle');
       addTearDown(() async {
         await box.close();
         await Hive.close();
         if (dir.existsSync()) dir.deleteSync(recursive: true);
       });
 
-      var callCount = 0;
       final client = MockClient((request) async {
-        callCount++;
-        return http.Response(
-          jsonEncode({
-            'photos': [
-              {
-                'alt': 'Potato dish $callCount',
-                'photographer': 'Asha',
-                'src': {'medium': 'https://images.pexels.com/photo_$callCount.jpg'},
-              }
-            ],
-          }),
-          200,
-        );
-      });
-
-      final resolver = MediaResolverImpl(
-        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash', pexelsApiKey: 'test_key'),
-        client: client,
-        cacheBox: box,
-      );
-
-      await resolver.resolveRecipeMedia(
-        recipeId: 'offline_2',
-        recipeTitle: 'Potato Dish',
-      );
-      await resolver.resolveRecipeMedia(
-        recipeId: 'offline_7',
-        recipeTitle: 'Potato Dish',
-      );
-
-      expect(box.keys.any((k) => k.toString().contains('offline_2')), isTrue);
-      expect(box.keys.any((k) => k.toString().contains('offline_7')), isTrue);
-      expect(box.length, 2);
-    });
-
-    test('TheMealDB mismatch is rejected and Wikipedia non-food is rejected', () async {
-      final client = MockClient((request) async {
-        if (request.url.host == 'www.themealdb.com') {
+        if (request.url.host == 'api.pexels.com') {
           return http.Response(
             jsonEncode({
-              'meals': [
+              'photos': [
                 {
-                  'strMeal': 'Chocolate Brownie',
-                  'strMealThumb': 'https://themealdb.com/brownie.jpg',
-                }
+                  'alt': 'Plated potato onion hash dish',
+                  'width': 1600,
+                  'height': 1000,
+                  'photographer': 'One',
+                  'src': {'large2x': 'https://images.pexels.com/hash_1.jpg'},
+                },
+                {
+                  'alt': 'Potato onion hash skillet served',
+                  'width': 1500,
+                  'height': 1000,
+                  'photographer': 'Two',
+                  'src': {'large2x': 'https://images.pexels.com/hash_2.jpg'},
+                },
               ],
-            }),
-            200,
-          );
-        }
-        if (request.url.host == 'en.wikipedia.org') {
-          return http.Response(
-            jsonEncode({
-              'title': 'Mercury',
-              'description': 'Chemical element and planet',
-              'extract': 'Mercury is a heavy metal.',
-              'thumbnail': {'source': 'https://wiki.org/mercury.jpg'},
             }),
             200,
           );
@@ -245,31 +352,140 @@ void main() {
       });
 
       final resolver = MediaResolverImpl(
-        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash'),
+        config: const AppConfig(
+          geminiApiKey: '',
+          geminiModel: 'gemini-1.5-flash',
+          pexelsApiKey: 'test_key',
+        ),
         client: client,
+        cacheBox: box,
+        assetBundle: _FakeRecipeAssetBundle({}),
       );
 
-      final result = await resolver.resolveRecipeMedia(recipeTitle: 'Tomato Rasam');
-      expect(result, isNull);
+      final first = await resolver.resolveRecipeMedia(
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+      );
+      expect(first?.url, 'https://images.pexels.com/hash_1.jpg');
+
+      final second = await resolver.cycleRecipePhoto(
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+      );
+      expect(second?.url, 'https://images.pexels.com/hash_2.jpg');
+
+      // Persisted choice survives resolveRecipeMedia
+      final persisted = await resolver.resolveRecipeMedia(
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+      );
+      expect(persisted?.url, 'https://images.pexels.com/hash_2.jpg');
+
+      // Next cycle lands on DishArt (null)
+      final art = await resolver.cycleRecipePhoto(
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+      );
+      expect(art, isNull);
     });
 
-    test('Offline / network exception returns null placeholder gracefully', () async {
-      final client = MockClient((_) async => throw Exception('No network'));
+    test('Pixabay search includes image_type=photo and category=food', () async {
+      Uri? pixabayApiUri;
+      final client = MockClient((req) async {
+        if (req.url.path == '/api/') {
+          pixabayApiUri = req.url;
+          return http.Response(
+            jsonEncode({
+              'hits': [
+                {
+                  'largeImageURL': 'https://pixabay.com/get/potato_hash.jpg',
+                  'tags': 'potato onion hash dish',
+                  'imageWidth': 1280,
+                  'imageHeight': 800,
+                  'user': 'chef',
+                  'pageURL': 'https://pixabay.com/photos/123/',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response.bytes(const [1, 2, 3, 4], 200);
+      });
+
       final resolver = MediaResolverImpl(
-        config: const AppConfig(geminiApiKey: '', geminiModel: 'gemini-1.5-flash'),
+        config: const AppConfig(
+          geminiApiKey: '',
+          geminiModel: 'gemini-1.5-flash',
+          pixabayApiKey: 'test_pixabay_key',
+        ),
         client: client,
+        assetBundle: _FakeRecipeAssetBundle({}),
       );
 
-      final result = await resolver.resolveRecipeMedia(recipeTitle: 'Tomato Soup');
-      expect(result, isNull);
+      final res = await resolver.resolveRecipeMedia(
+        recipeId: 'offline_2',
+        recipeTitle: 'Potato Onion Hash',
+      );
+
+      expect(pixabayApiUri, isNotNull);
+      expect(pixabayApiUri!.queryParameters['image_type'], 'photo');
+      expect(pixabayApiUri!.queryParameters['category'], 'food');
+      expect(res?.sourceType, MediaSourceType.pixabay);
+      expect(res?.creditText, 'Images from Pixabay');
+    });
+
+    test('resolveIngredientMedia searches "<english name> vegetable" or "<english name> fruit" even for Tamil/Hindi names',
+        () async {
+      final queries = <String>[];
+      final client = MockClient((req) async {
+        if (req.url.path == '/api/') {
+          final q = req.url.queryParameters['q'] ?? '';
+          queries.add(q);
+          return http.Response(
+            jsonEncode({
+              'hits': [
+                {
+                  'webformatURL': 'https://pixabay.com/get/${q.replaceAll(' ', '_')}.jpg',
+                  'tags': q,
+                  'imageWidth': 640,
+                  'imageHeight': 420,
+                  'user': 'chef',
+                  'pageURL': 'https://pixabay.com/photos/1/',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response.bytes(const [1, 2, 3, 4], 200);
+      });
+
+      final resolver = MediaResolverImpl(
+        config: const AppConfig(
+          geminiApiKey: '',
+          geminiModel: 'gemini-1.5-flash',
+          pixabayApiKey: 'test_pixabay_key',
+        ),
+        client: client,
+        assetBundle: _FakeRecipeAssetBundle({}),
+      );
+
+      // Tamil alias "thakkali" -> English "tomato vegetable"
+      await resolver.resolveIngredientMedia(ingredientName: 'thakkali');
+      // Fruit -> "apple fruit"
+      await resolver.resolveIngredientMedia(ingredientName: 'apple');
+
+      expect(queries, contains('tomato vegetable'));
+      expect(queries, contains('apple fruit'));
     });
   });
 
-  testWidgets('RescueRecipeCard Art and Photo variants render cleanly at 320dp and textScale 1.2',
+  testWidgets('RescueRecipeCard renders 16:9 photo, gradient title, chips, View recipe & Start cooking buttons, and Images from Pixabay',
       (tester) async {
     tester.view.physicalSize = const Size(320, 760);
     tester.view.devicePixelRatio = 1.0;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
@@ -279,7 +495,9 @@ void main() {
       dietPreference: DietTag.none,
     ).first;
 
-    // 1. Art variant (photoUrl == null)
+    var openedDetail = false;
+
+    // 1. Neutral placeholder when no photo found, with View recipe & Start cooking buttons
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -290,21 +508,30 @@ void main() {
               ranked: ranked,
               photoUrl: null,
               badgeLabel: 'Cook now',
-              onView: () {},
+              onView: () => openedDetail = true,
               onStartCooking: () {},
             ),
           ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(DishArt), findsOneWidget);
-    expect(find.text('Illustration'), findsOneWidget);
+    expect(find.text('Illustration'), findsNothing);
     expect(find.text('View recipe'), findsOneWidget);
     expect(find.text('Start cooking'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 2. Photo variant with credit caption in dark mode
+    for (final widget in tester.widgetList<Text>(find.byType(Text))) {
+      expect(widget.overflow, isNot(TextOverflow.ellipsis),
+          reason: 'Text "${widget.data}" must not use ellipsis');
+    }
+
+    await tester.tap(find.text('Potato Onion Hash'));
+    expect(openedDetail, isTrue);
+
+    // 2. Pixabay credit shown when Pixabay result appears
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark(),
@@ -313,9 +540,10 @@ void main() {
             padding: const EdgeInsets.all(16),
             child: RescueRecipeCard(
               ranked: ranked,
-              photoUrl: 'https://images.pexels.com/potato_hash.jpg',
-              photoCredit: 'Photo: Asha / Pexels',
-              badgeLabel: 'Best match',
+              photoUrl: 'https://pixabay.com/get/potato_hash.jpg',
+              photoCredit: 'Images from Pixabay',
+              badgeLabel: "Today's rescue mission",
+              featured: true,
               onView: () {},
               onStartCooking: () {},
             ),
@@ -324,7 +552,9 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Photo: Asha / Pexels'), findsOneWidget);
+    expect(find.text('Images from Pixabay'), findsOneWidget);
+    expect(find.text('View recipe'), findsOneWidget);
+    expect(find.text('Start cooking'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -336,24 +566,18 @@ void main() {
       dietPreference: DietTag.none,
     ).first;
 
-    for (final locale in AppLocalizations.supportedLocales) {
-      tester.view.physicalSize = const Size(320, 700);
+    for (final code in ['en', 'ta', 'hi']) {
+      tester.view.physicalSize = const Size(320, 760);
       tester.view.devicePixelRatio = 1.0;
       tester.platformDispatcher.textScaleFactorTestValue = 2.0;
 
       await tester.pumpWidget(
         MaterialApp(
-          locale: locale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          theme: AppTheme.dark(locale: locale),
+          locale: Locale(code),
+          theme: AppTheme.light(locale: Locale(code)),
           home: Scaffold(
             body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
               child: RescueMissionHeroCard(
                 rankedRecipe: ranked,
                 photoUrl: null,
@@ -364,9 +588,12 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Overflow for ${locale.languageCode}');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(tester.takeException(), isNull, reason: 'Overflow for locale=$code');
     }
+
     tester.view.reset();
     tester.platformDispatcher.clearTextScaleFactorTestValue();
   });

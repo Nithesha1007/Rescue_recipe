@@ -1,0 +1,623 @@
+[
+  {
+    "id": "tomato",
+    "name": "Tomato",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/tomato.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Tomato_je.jpg",
+    "author": "Softeis",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "onion",
+    "name": "Onion",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/onion.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Mixed_onions.jpg",
+    "author": "Colin",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "potato",
+    "name": "Potato",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/potato.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Patates.jpg",
+    "author": "Scott Bauer, USDA ARS",
+    "license": "Public domain"
+  },
+  {
+    "id": "spinach",
+    "name": "Spinach",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/spinach.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Spinacia_oleracea_Spinazie_bloeiend.jpg",
+    "author": "Rasbak",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "carrot",
+    "name": "Carrot",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/carrot.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Vegetable-Carrot-Bundle-wStalks.jpg",
+    "author": "Evan-Amos",
+    "license": "Public domain"
+  },
+  {
+    "id": "garlic",
+    "name": "Garlic",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/garlic.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Allium_sativum_Woodwill_1793.jpg",
+    "author": "Wikimedia Commons contributors",
+    "license": "Public domain"
+  },
+  {
+    "id": "ginger",
+    "name": "Ginger",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/ginger.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Koeh-146-no_text.jpg",
+    "author": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen",
+    "license": "Public domain"
+  },
+  {
+    "id": "bell_pepper",
+    "name": "Bell pepper",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/bell_pepper.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Green-Yellow-Red-Pepper-2009.jpg",
+    "author": "Kham Tran - www.khamtran.com",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "broccoli",
+    "name": "Broccoli",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/broccoli.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Broccoli_and_cross_section_edit.jpg",
+    "author": "Fir0002",
+    "license": "GFDL 1.2"
+  },
+  {
+    "id": "cucumber",
+    "name": "Cucumber",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/cucumber.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:ARS_cucumber.jpg",
+    "author": "Stephen Ausmus, USDA ARS",
+    "license": "Public domain"
+  },
+  {
+    "id": "cabbage",
+    "name": "Cabbage",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/cabbage.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Cabbage_and_cross_section_on_white.jpg",
+    "author": "fir0002 flagstaffotos [at] gmail.com Canon 20D + Sigma 150mm f/2.8",
+    "license": "GFDL 1.2"
+  },
+  {
+    "id": "cauliflower",
+    "name": "Cauliflower",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/cauliflower.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Chou-fleur_02.jpg",
+    "author": "Coyau",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "eggplant",
+    "name": "Eggplant",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/eggplant.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Solanum_melongena_24_08_2012_(1).JPG",
+    "author": "Joydeep",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "green_chili",
+    "name": "Green chili",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/green_chili.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Madame_Jeanette_and_other_chillies.jpg",
+    "author": "Takeaway",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "beetroot",
+    "name": "Beetroot",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/beetroot.png",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Detroitdarkredbeets.png",
+    "author": "BriannaWalther",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "radish",
+    "name": "Radish",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/radish.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Radish_3371103037_4ab07db0bf_o.jpg",
+    "author": "Self, en:User:Jengod",
+    "license": "Public domain"
+  },
+  {
+    "id": "mushroom",
+    "name": "Mushroom",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/mushroom.jpg",
+    "sourcePage": "https://en.wikipedia.org/wiki/Mushroom",
+    "author": "Wikimedia Commons contributors",
+    "license": "CC BY-SA"
+  },
+  {
+    "id": "green_peas",
+    "name": "Green peas",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/green_peas.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Doperwt_rijserwt_peulen_Pisum_sativum.jpg",
+    "author": "Rasbak",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "apple",
+    "name": "Apple",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/apple.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Pink_lady_and_cross_section.jpg",
+    "author": "fir0002 flagstaffotos [at] gmail.com Canon 20D + Sigma 150mm f/2.8",
+    "license": "GFDL 1.2"
+  },
+  {
+    "id": "banana",
+    "name": "Banana",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/banana.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Bananavarieties.jpg",
+    "author": "TimothyPilgrim",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "lemon",
+    "name": "Lemon",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/lemon.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:P1030323.JPG",
+    "author": "Elena Chochkova",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "orange",
+    "name": "Orange",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/orange.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Oranges_-_whole-halved-segment.jpg",
+    "author": "Ivar Leidus",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "mango",
+    "name": "Mango",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/mango.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Mangos_-_single_and_halved.jpg",
+    "author": "Ivar Leidus",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "watermelon",
+    "name": "Watermelon",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/watermelon.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Taiwan_2009_Tainan_City_Organic_Farm_Watermelon_FRD_7962.jpg",
+    "author": "Fred Hsu ( Wikipedia:User:Fred Hsu on en.wikipedia )",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "avocado",
+    "name": "Avocado",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/avocado.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Persea_americana_fruit_2.JPG",
+    "author": "B.navez",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "coconut",
+    "name": "Coconut",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/coconut.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Cocos_nucifera_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-187.jpg",
+    "author": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen",
+    "license": "Public domain"
+  },
+  {
+    "id": "milk",
+    "name": "Milk",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/milk.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Glass_of_Milk_(33657535532).jpg",
+    "author": "NIAID",
+    "license": "CC BY 2.0"
+  },
+  {
+    "id": "curd",
+    "name": "Curd",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/curd.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Curd_in_a_traditional_Manipuri_earthen_pot.JPG",
+    "author": "Goumisao",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "yogurt",
+    "name": "Yogurt",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/yogurt.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Joghurt.jpg",
+    "author": "No machine-readable author provided. Rainer Zenz assumed (based on copyright claims).",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "paneer",
+    "name": "Paneer",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/paneer.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Panir_Paneer_Indian_cheese_fresh.jpg",
+    "author": "Sonja Pauen - Stanhopea",
+    "license": "CC BY 2.0 de"
+  },
+  {
+    "id": "cheese",
+    "name": "Cheese",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/cheese.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:International_cheese_platters.jpg",
+    "author": "Tim Reckmann",
+    "license": "CC BY 2.0"
+  },
+  {
+    "id": "butter",
+    "name": "Butter",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/butter.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:%C5%A0v%C3%A9dsk%C3%BD_kol%C3%A1%C4%8D_naruby_904_(cropped).JPG",
+    "author": "Matěj Baťha",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "ghee",
+    "name": "Ghee",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/ghee.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Food_Fair_(2025)_11.jpg",
+    "author": "Gpkp",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "egg",
+    "name": "Egg",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/egg.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Huevo_frito.jpg",
+    "author": "Horacio Cambeiro",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "rice",
+    "name": "Rice",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/rice.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:20201102.Hengnan.Hybrid_rice_Sanyou-1.6.jpg",
+    "author": "China News Service",
+    "license": "CC BY 3.0"
+  },
+  {
+    "id": "toor_dal",
+    "name": "Toor dal",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/toor_dal.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Cajanus_cajan_Blanco1.167-cropped.jpg",
+    "author": "Francisco Manuel Blanco (O.S.A.)",
+    "license": "Public domain"
+  },
+  {
+    "id": "moong_dal",
+    "name": "Moong dal",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/moong_dal.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Mung_beans_(Vigna_radiata).jpg",
+    "author": "Ivar Leidus",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "urad_dal",
+    "name": "Urad dal",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/urad_dal.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Black_gram.jpg",
+    "author": "Sanjay Acharya",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "chana_dal",
+    "name": "Chana dal",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/chana_dal.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Chickpea_BNC.jpg",
+    "author": "Prathyush Thomas",
+    "license": "GFDL 1.2"
+  },
+  {
+    "id": "flour",
+    "name": "Flour",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/flour.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Soy_powder.jpg",
+    "author": "Tiia Monto",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "atta",
+    "name": "Atta",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/atta.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Atta_flour.jpg",
+    "author": "Nga Ahorangi",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "poha",
+    "name": "Poha",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/poha.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Poha.jpg",
+    "author": "Sanjay Acharya, aka Sanjay ach at en.wikipedia",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "oats",
+    "name": "Oats",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/oats.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:AvenaSativa3.jpg",
+    "author": "Christian Fischer",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "pasta",
+    "name": "Pasta",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/pasta.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:(Pasta)_by_David_Adam_Kess_(pic.2).jpg",
+    "author": "David Adam Kess",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "chicken",
+    "name": "Chicken",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/chicken.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Chickens_in_market.jpg",
+    "author": "Tomás Castelazo",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "fish",
+    "name": "Fish",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/fish.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Fish_stuffed_with_Thai_herbs.jpg",
+    "author": "User:Mattes",
+    "license": "Public domain"
+  },
+  {
+    "id": "mutton",
+    "name": "Mutton",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/mutton.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Lamb_meat_(1).jpg",
+    "author": "I would appreciate being notified if you use my work outside Wikimedia. Do not copy this image illegally by ignoring the terms of the license below, as it is not in the public domain. If you would like special permission to use, license, or purchase the image please contact me to negotiate terms. More of my work can be found in my personal gallery .",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "prawns",
+    "name": "Prawns",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/prawns.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Spicy_fried_King_Prawns.jpg",
+    "author": "rovingI",
+    "license": "CC BY 2.0"
+  },
+  {
+    "id": "cooking_oil",
+    "name": "Cooking oil",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/cooking_oil.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Olive_oil_from_Oneglia.jpg",
+    "author": "Lemone",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "oil",
+    "name": "Oil",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/oil.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Olive_oil_from_Oneglia.jpg",
+    "author": "Lemone",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "mustard_seeds",
+    "name": "Mustard seeds",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/mustard_seeds.png",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Mustard.png",
+    "author": "Novalis at en.wikipedia",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "cumin",
+    "name": "Cumin",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/cumin.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Cuminum_cyminum_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-198.jpg",
+    "author": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen",
+    "license": "Public domain"
+  },
+  {
+    "id": "turmeric",
+    "name": "Turmeric",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/turmeric.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Turmeric_inflorescence.jpg",
+    "author": "SKsiddhartthan",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "chili_powder",
+    "name": "Chili powder",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/chili_powder.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:BolivianChilePowder2.JPG",
+    "author": "User JoeCarrasco on en.wikipedia",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "coriander_powder",
+    "name": "Coriander powder",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/coriander_powder.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Coriandrum_sativum_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-193.jpg",
+    "author": "Franz Eugen Köhler, Köhler's Medizinal-Pflanzen",
+    "license": "Public domain"
+  },
+  {
+    "id": "garam_masala",
+    "name": "Garam masala",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/garam_masala.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Garammasalaphoto.jpg",
+    "author": "Badagnani",
+    "license": "CC BY 3.0"
+  },
+  {
+    "id": "salt",
+    "name": "Salt",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/salt.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Rock_salt_(halitite)_(Billianwala_Salt_Member,_Salt_Range_Formation,_Ediacaran_to_Lower_Cambrian;_Khewra_Salt_Mine,_Salt_Range,_Pakistan)_14.jpg",
+    "author": "James St. John",
+    "license": "CC BY 2.0"
+  },
+  {
+    "id": "sugar",
+    "name": "Sugar",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/sugar.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Sucre_blanc_cassonade_complet_rapadura.jpg",
+    "author": "Romain Behar",
+    "license": "Public domain"
+  },
+  {
+    "id": "tamarind",
+    "name": "Tamarind",
+    "category": "ingredient",
+    "assetPath": "assets/ingredients/tamarind.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Tamarindus_indica_pods.JPG",
+    "author": "B.navez",
+    "license": "CC BY 2.5"
+  },
+  {
+    "id": "offline_1",
+    "name": "Tomato Spinach Scramble",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_1.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Scrambed_eggs.jpg",
+    "author": "Takeaway",
+    "license": "CC BY-SA 3.0"
+  },
+  {
+    "id": "offline_2",
+    "name": "Potato Onion Hash",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_2.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Mmm..._sliders_and_deep_fried_hash_browns_(7958927842).jpg",
+    "author": "jeffreyw",
+    "license": "CC BY 2.0"
+  },
+  {
+    "id": "offline_3",
+    "name": "Rustic Tomato Onion Soup",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_3.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Tomato_soup,_plant-based_(44040252791).jpg",
+    "author": "Ella Olsson from Stockholm, Sweden",
+    "license": "CC BY 2.0"
+  },
+  {
+    "id": "offline_5",
+    "name": "Quick Pepper Rasam",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_5.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Rasam.JPG",
+    "author": "Miansari66",
+    "license": "Public domain"
+  },
+  {
+    "id": "offline_6",
+    "name": "Quick Onion Tomato Chutney",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_6.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Tomato_Chutney.jpg",
+    "author": "Shashimangu",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "offline_7",
+    "name": "Spiced Potato Poriyal",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_7.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Poriyal.jpg",
+    "author": "VinPrasad",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "offline_8",
+    "name": "Homestyle Vegetable Upma",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_8.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:A_photo_of_Upma.jpg",
+    "author": "Thamizhpparithi Maari",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "id": "offline_9",
+    "name": "Garlic Olive Oil Pasta",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_9.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Aglio_e_olio.jpg",
+    "author": "Spaghetti_aglio_olio_e_peperoncino_by_matsuyuki_retouched.jpg derivative work: Jbarta ( talk )",
+    "license": "CC BY-SA 2.0"
+  },
+  {
+    "id": "offline_10",
+    "name": "Quick Vegetable Stir-Fry Rice",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_10.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Koh_Mak,_Thailand,_Fried_rice_with_seafood,_Thai_fried_rice.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0"
+  },
+  {
+    "id": "offline_12",
+    "name": "Quick Masala Egg Roast",
+    "category": "recipe",
+    "assetPath": "assets/recipes/offline_12.jpg",
+    "sourcePage": "https://commons.wikimedia.org/wiki/File:Egg_roast.jpg",
+    "author": "Samphotography",
+    "license": "CC BY-SA 4.0"
+  }
+]

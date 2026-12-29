@@ -19,12 +19,12 @@ import '../../../ingredients/presentation/cubit/inventory_cubit.dart';
 import '../../../ingredients/presentation/cubit/inventory_state.dart';
 import '../../../ingredients/presentation/widgets/add_ingredient_sheet.dart';
 import '../../../ingredients/domain/entities/ingredient.dart';
-import '../../../recipes/domain/services/media_resolver.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_cubit.dart';
 import '../../../recipes/presentation/cubit/rescue_suggestions_state.dart';
 import '../../../recipes/presentation/pages/recipe_detail_page.dart';
 import '../../../recipes/presentation/widgets/ai_generate_sheet.dart';
 import '../../../recipes/presentation/widgets/recipe_image.dart';
+import '../../../recipes/presentation/widgets/recipe_photos.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../../shopping/presentation/pages/shopping_list_page.dart';
 import '../../domain/entities/kitchen_tip.dart';
@@ -505,18 +505,13 @@ class _TodayRescueMissionTeaser extends StatelessWidget {
                     child: SizedBox(
                       width: AppSizes.homeMissionPhoto,
                       height: AppSizes.homeMissionPhoto,
-                      child: FutureBuilder<MediaResolutionResult?>(
-                        future: sl.isRegistered<MediaResolver>()
-                            ? sl<MediaResolver>().resolveRecipeMedia(
-                                recipeTitle: top.recipe.title,
-                                imageQuery: top.recipe.imageQuery,
-                                cuisine: top.recipe.cuisine,
-                              )
-                            : Future.value(null),
+                      child: FutureBuilder<RecipePhoto?>(
+                        future: RecipePhotoLoader.load(top.recipe),
                         builder: (ctx, snap) => RecipeImage(
                           recipe: top.recipe,
                           photoUrl: snap.data?.url,
                           enableHero: false,
+                          fillParent: true,
                           borderRadius: BorderRadius.circular(AppRadius.missionThumb),
                         ),
                       ),
